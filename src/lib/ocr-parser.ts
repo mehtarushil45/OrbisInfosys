@@ -403,7 +403,7 @@ function parseBarcodePayload(value: string): {
   }
 
   // Raw barcode value (Code-128 / Code-39 / EAN / UPC / QR serial)
-  if (trimmed.length >= 5 && trimmed.length <= 64 && !/\s{2,}/.test(trimmed)) {
+  if (trimmed.length >= 4 && trimmed.length <= 64 && !/\s{2,}/.test(trimmed)) {
     return { serials: [trimmed], model: null };
   }
 

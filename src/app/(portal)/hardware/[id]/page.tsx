@@ -16,7 +16,8 @@ export default function HardwareDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { hardware, userEmail, loading, refresh, removeHardware } = usePortal();
+  const { hardware, userEmail, loading, refresh, removeHardware, updateHardwareSerials } =
+    usePortal();
   const [attachments, setAttachments] = useState<HardwareAttachment[] | null>(null);
 
   useEffect(() => {
@@ -93,6 +94,7 @@ export default function HardwareDetailPage({
       loadingAttachments={attachments === null}
       userEmail={userEmail || null}
       onDeleted={(deletedId) => removeHardware(deletedId)}
+      onSerialsUpdated={(serials) => updateHardwareSerials(entry.id, serials)}
       onAttachmentsChanged={(next) => {
         setAttachments(next);
         void refresh({ force: true });

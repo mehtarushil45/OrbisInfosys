@@ -8,6 +8,7 @@ import { usePortal } from "@/lib/portal-store";
 function HardwarePageInner() {
   const searchParams = useSearchParams();
   const warranty = searchParams.get("warranty");
+  const date = searchParams.get("date");
   const { hardware, categories, teamMembers, loading, error, refresh } = usePortal();
 
   useEffect(() => {
@@ -19,6 +20,8 @@ function HardwarePageInner() {
       ? warranty
       : "all";
 
+  const initialDateFilter = date === "today" ? "today" : "all";
+
   return (
     <AllHardwareClient
       entries={hardware}
@@ -26,6 +29,7 @@ function HardwarePageInner() {
       teamMembers={teamMembers}
       loading={loading}
       initialWarrantyFilter={initialWarrantyFilter}
+      initialDateFilter={initialDateFilter}
       errorMessage={error}
     />
   );

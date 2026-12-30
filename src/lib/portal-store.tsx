@@ -40,6 +40,7 @@ interface PortalContextValue {
   upsertTeamMember: (member: TeamMember) => void;
   removeTeamMember: (memberId: string) => void;
   removeHardware: (hardwareId: string) => void;
+  updateHardwareSerials: (hardwareId: string, serialNumbers: string) => void;
 }
 
 const PortalContext = createContext<PortalContextValue | null>(null);
@@ -258,6 +259,14 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     setHardware((current) => current.filter((h) => h.id !== hardwareId));
   }, []);
 
+  const updateHardwareSerials = useCallback((hardwareId: string, serialNumbers: string) => {
+    setHardware((current) =>
+      current.map((h) =>
+        h.id === hardwareId ? { ...h, serial_numbers: serialNumbers } : h
+      )
+    );
+  }, []);
+
   const value = useMemo<PortalContextValue>(
     () => ({
       userEmail,
@@ -278,6 +287,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       upsertTeamMember,
       removeTeamMember,
       removeHardware,
+      updateHardwareSerials,
     }),
     [
       userEmail,
@@ -297,6 +307,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       upsertTeamMember,
       removeTeamMember,
       removeHardware,
+      updateHardwareSerials,
     ]
   );
 

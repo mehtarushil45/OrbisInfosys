@@ -11,6 +11,7 @@ import {
   Files,
   Loader2,
   Pencil,
+  QrCode,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -27,15 +28,18 @@ import type { HardwareAttachment, HardwareEntry } from "@/lib/types";
 import { getReadableError } from "@/lib/utils";
 import { AttachmentGallery } from "./AttachmentGallery";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { LiveBarcodeModal } from "./LiveBarcodeModal";
 import { PageHeader } from "./PageHeader";
 import { useToast } from "./Toast";
 import { WarrantyBadge } from "./WarrantyBadge";
+import type { DecodedBarcode } from "@/lib/ocr-parser";
 
 interface HardwareDetailClientProps {
   entry: HardwareEntry;
   loadingAttachments?: boolean;
   userEmail: string | null;
   onDeleted: (hardwareId: string) => void;
+  onSerialsUpdated: (serialNumbers: string) => void;
   onAttachmentsChanged: (next: HardwareAttachment[]) => void;
 }
 
@@ -44,6 +48,7 @@ export function HardwareDetailClient({
   loadingAttachments = false,
   userEmail,
   onDeleted,
+  onSerialsUpdated,
   onAttachmentsChanged,
 }: HardwareDetailClientProps) {
   const router = useRouter();
@@ -54,8 +59,54 @@ export function HardwareDetailClient({
   const attachments = entry.hardware_attachments ?? [];
   const [uploading, setUploading] = useState(false);
   const [copiedSerials, setCopiedSerials] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [savingSerials, setSavingSerials] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  async function handleScannedSerials(barcodes: DecodedBarcode[]) {
+    if (barcodes.length === 0) return;
+
+    const existing = (entry.serial_numbers ?? "")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const seen = new Set(existing.map((s) => s.toUpperCase()));
+    let added = 0;
+
+    for (const bc of barcodes) {
+      const value = bc.value.trim();
+      if (!value) continue;
+      const key = value.toUpperCase();
+      if (seen.has(key)) continue;
+      existing.push(value);
+      seen.add(key);
+      added += 1;
+    }
+
+    if (added === 0) {
+      showToast("Serial already saved.");
+      return;
+    }
+
+    const updatedText = existing.join("\n");
+    setSavingSerials(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("hardware_entries")
+        .update({ serial_numbers: updatedText })
+        .eq("id", entry.id);
+
+      if (error) throw new Error(error.message);
+      onSerialsUpdated(updatedText);
+      showToast(`Saved ${added} serial ${added === 1 ? "number" : "numbers"}.`);
+    } catch (err) {
+      showToast(getReadableError(err), "error");
+    } finally {
+      setSavingSerials(false);
+    }
+  }
 
   async function handleQuickUpload(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
@@ -248,35 +299,54 @@ export function HardwareDetailClient({
           </div>
         </dl>
 
-        {entry.serial_numbers && (
-          <div className="mt-5 border-t border-neutral-100 pt-4">
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-                Serial Numbers
-              </p>
+        <div className="mt-5 border-t border-neutral-100 pt-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">
+              Serial Numbers
+            </p>
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={handleCopySerials}
-                className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-xs font-medium text-neutral-800 hover:bg-neutral-50"
+                disabled={savingSerials}
+                onClick={() => setScanOpen(true)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-neutral-950 px-3 text-xs font-semibold text-white transition hover:bg-neutral-800 disabled:opacity-60"
               >
-                {copiedSerials ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                    Copied
-                  </>
+                {savingSerials ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    Copy
-                  </>
+                  <QrCode className="h-3.5 w-3.5" />
                 )}
+                {savingSerials ? "Saving..." : "Scan Serial"}
               </button>
+              {entry.serial_numbers && (
+                <button
+                  type="button"
+                  onClick={handleCopySerials}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-medium text-neutral-800 hover:bg-neutral-50"
+                >
+                  {copiedSerials ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy
+                    </>
+                  )}
+                </button>
+              )}
             </div>
+          </div>
+          {entry.serial_numbers ? (
             <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-neutral-200 bg-neutral-50 p-3 font-mono text-xs text-neutral-900">
               {entry.serial_numbers}
             </pre>
-          </div>
-        )}
+          ) : (
+            <p className="text-sm text-neutral-500">No serial numbers yet.</p>
+          )}
+        </div>
 
         {entry.notes && (
           <div className="mt-5 border-t border-neutral-100 pt-4">
@@ -362,6 +432,17 @@ export function HardwareDetailClient({
         loading={deleting}
         onConfirm={handleDeleteEntry}
         onClose={() => setDeleteOpen(false)}
+      />
+
+      <LiveBarcodeModal
+        open={scanOpen}
+        onClose={() => setScanOpen(false)}
+        onDone={(barcodes) => {
+          setScanOpen(false);
+          if (barcodes.length > 0) {
+            void handleScannedSerials(barcodes);
+          }
+        }}
       />
     </div>
   );

@@ -7,6 +7,7 @@ import {
   FileText,
   Loader2,
   Plus,
+  QrCode,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -22,6 +23,7 @@ import {
   validateUploadFile,
 } from "@/lib/validators";
 import { ClientFormModal } from "./ClientFormModal";
+import { LiveBarcodeModal } from "./LiveBarcodeModal";
 import { OcrScannerCard, type AppliedScanValues } from "./OcrScannerCard";
 import { useToast } from "./Toast";
 import { parseHardwareScanResult, type DecodedBarcode } from "@/lib/ocr-parser";
@@ -62,6 +64,7 @@ export function HardwareForm({
 
   const [clientOptions, setClientOptions] = useState(initialClients);
   const [newClientOpen, setNewClientOpen] = useState(false);
+  const [serialScanOpen, setSerialScanOpen] = useState(false);
 
   const defaultClientId =
     initialEntry?.client_id ??
@@ -446,10 +449,10 @@ export function HardwareForm({
           </div>
         </section>
 
-        {/* Section 2: Equipment & Warranty */}
+        {/* Section 2: Details & Dates */}
         <section className="rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
           <h2 className="mb-4 text-base font-semibold text-neutral-950">
-            Specifications, Dates &amp; Status
+            Details &amp; Dates
           </h2>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -482,15 +485,25 @@ export function HardwareForm({
             </div>
 
             <div className="sm:col-span-2">
-              <label htmlFor="hw-serials" className="mb-1.5 block text-sm font-medium text-neutral-900">
-                Serial Number(s) / Device ID
-              </label>
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="hw-serials" className="text-sm font-medium text-neutral-900">
+                  Serial Numbers
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setSerialScanOpen(true)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-neutral-950 px-3 text-xs font-semibold text-white transition hover:bg-neutral-800"
+                >
+                  <QrCode className="h-3.5 w-3.5" />
+                  Scan Serial
+                </button>
+              </div>
               <textarea
                 id="hw-serials"
                 rows={2}
                 value={serialNumbers}
                 onChange={(e) => setSerialNumbers(e.target.value)}
-                placeholder="One per line or comma-separated (helps with warranty claims later)"
+                placeholder="One per line"
                 className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 font-mono text-base text-neutral-950 placeholder:font-sans placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 sm:py-2 sm:text-sm"
               />
             </div>
@@ -780,6 +793,17 @@ export function HardwareForm({
             return next;
           });
           setNewClientOpen(false);
+        }}
+      />
+
+      <LiveBarcodeModal
+        open={serialScanOpen}
+        onClose={() => setSerialScanOpen(false)}
+        onDone={(barcodes) => {
+          setSerialScanOpen(false);
+          if (barcodes.length > 0) {
+            handleApplyLiveBarcodes(barcodes);
+          }
         }}
       />
     </>

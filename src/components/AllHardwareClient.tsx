@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { HardDrive, Paperclip, Plus, Search, X } from "lucide-react";
-import { formatDisplayDate, formatInr, getWarrantyState } from "@/lib/format";
+import { formatDisplayDate, formatInr, getTodayIsoDate, getWarrantyState } from "@/lib/format";
 import type { Category, HardwareEntry, TeamMember } from "@/lib/types";
 import { EmptyState } from "./EmptyState";
 import { PageHeader } from "./PageHeader";
@@ -15,6 +15,7 @@ interface AllHardwareClientProps {
   teamMembers: TeamMember[];
   loading: boolean;
   initialWarrantyFilter?: string;
+  initialDateFilter?: "all" | "today";
   errorMessage?: string | null;
 }
 
@@ -24,11 +25,13 @@ export function AllHardwareClient({
   teamMembers,
   loading,
   initialWarrantyFilter = "all",
+  initialDateFilter = "all",
   errorMessage,
 }: AllHardwareClientProps) {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [warrantyFilter, setWarrantyFilter] = useState(initialWarrantyFilter);
+  const [dateFilter, setDateFilter] = useState<"all" | "today">(initialDateFilter);
   const [techFilter, setTechFilter] = useState("all");
 
   const techOptions = useMemo(() => {
@@ -42,7 +45,9 @@ export function AllHardwareClient({
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
+    const todayIso = getTodayIsoDate();
     return entries.filter((entry) => {
+      if (dateFilter === "today" && entry.installed_date !== todayIso) return false;
       if (categoryFilter === "uncategorized" && entry.category_id) return false;
       if (
         categoryFilter !== "all" &&
@@ -79,18 +84,20 @@ export function AllHardwareClient({
       }
       return true;
     });
-  }, [entries, search, categoryFilter, warrantyFilter, techFilter]);
+  }, [entries, search, categoryFilter, warrantyFilter, dateFilter, techFilter]);
 
   const hasActiveFilters =
     search.trim().length > 0 ||
     categoryFilter !== "all" ||
     warrantyFilter !== "all" ||
+    dateFilter !== "all" ||
     techFilter !== "all";
 
   function clearFilters() {
     setSearch("");
     setCategoryFilter("all");
     setWarrantyFilter("all");
+    setDateFilter("all");
     setTechFilter("all");
   }
 
@@ -171,25 +178,35 @@ export function AllHardwareClient({
             </select>
           </div>
 
-          {(techOptions.length > 0 || hasActiveFilters) && (
+          {(techOptions.length > 0 || dateFilter === "today" || hasActiveFilters) && (
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-              {techOptions.length > 0 ? (
-                <select
-                  aria-label="Filter by team member"
-                  value={techFilter}
-                  onChange={(e) => setTechFilter(e.target.value)}
-                  className="h-9 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-950 focus:border-neutral-950 focus:outline-none"
-                >
-                  <option value="all">All Members</option>
-                  {techOptions.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <span />
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {dateFilter === "today" && (
+                  <button
+                    type="button"
+                    onClick={() => setDateFilter("all")}
+                    className="inline-flex h-8 items-center gap-1 rounded-full bg-neutral-950 px-3 text-xs font-medium text-white"
+                  >
+                    Today
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                {techOptions.length > 0 && (
+                  <select
+                    aria-label="Filter by team member"
+                    value={techFilter}
+                    onChange={(e) => setTechFilter(e.target.value)}
+                    className="h-9 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-950 focus:border-neutral-950 focus:outline-none"
+                  >
+                    <option value="all">All Members</option>
+                    {techOptions.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
 
               {hasActiveFilters && (
                 <button

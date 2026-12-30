@@ -5,18 +5,18 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   Building2,
+  CalendarCheck2,
   CalendarPlus,
   HardDrive,
   Paperclip,
   Plus,
-  ShieldAlert,
 } from "lucide-react";
 import { ClientFormModal } from "@/components/ClientFormModal";
 import { EmptyState } from "@/components/EmptyState";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { PageHeader } from "@/components/PageHeader";
 import { WarrantyBadge } from "@/components/WarrantyBadge";
-import { formatDisplayDate, getWarrantyState } from "@/lib/format";
+import { formatDisplayDate, getTodayIsoDate } from "@/lib/format";
 import { usePortal } from "@/lib/portal-store";
 import { useRouter } from "next/navigation";
 
@@ -32,16 +32,17 @@ export default function DashboardPage() {
 
   const stats = useMemo(() => {
     const today = new Date();
+    const todayIso = getTodayIsoDate(today);
     const monthPrefix = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
     let addedThisMonth = 0;
-    let expiringSoon = 0;
+    let addedToday = 0;
 
     for (const item of hardware) {
       if (item.installed_date?.startsWith(monthPrefix)) {
         addedThisMonth += 1;
       }
-      if (getWarrantyState(item.warranty_expiry, today).kind === "expiring") {
-        expiringSoon += 1;
+      if (item.installed_date === todayIso) {
+        addedToday += 1;
       }
     }
 
@@ -49,7 +50,7 @@ export default function DashboardPage() {
       totalClients: clients.length,
       totalHardware: hardware.length,
       addedThisMonth,
-      expiringSoon,
+      addedToday,
     };
   }, [clients.length, hardware]);
 
@@ -112,15 +113,10 @@ export default function DashboardPage() {
           icon={<CalendarPlus className="h-4 w-4 text-neutral-600" />}
         />
         <StatCard
-          href="/hardware?warranty=expiring"
-          label="Warranty Soon"
-          value={loading ? "—" : stats.expiringSoon}
-          icon={
-            <ShieldAlert
-              className={`h-4 w-4 ${stats.expiringSoon > 0 ? "text-amber-600" : "text-neutral-600"}`}
-            />
-          }
-          highlight={stats.expiringSoon > 0}
+          href="/hardware?date=today"
+          label="Today"
+          value={loading ? "—" : stats.addedToday}
+          icon={<CalendarCheck2 className="h-4 w-4 text-neutral-600" />}
         />
       </section>
 
