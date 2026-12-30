@@ -28,27 +28,30 @@ import { getReadableError } from "@/lib/utils";
 import { AttachmentGallery } from "./AttachmentGallery";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { PageHeader } from "./PageHeader";
-import { StatusBadge } from "./StatusBadge";
 import { useToast } from "./Toast";
 import { WarrantyBadge } from "./WarrantyBadge";
 
 interface HardwareDetailClientProps {
   entry: HardwareEntry;
+  loadingAttachments?: boolean;
   userEmail: string | null;
+  onDeleted: (hardwareId: string) => void;
+  onAttachmentsChanged: (next: HardwareAttachment[]) => void;
 }
 
 export function HardwareDetailClient({
   entry,
+  loadingAttachments = false,
   userEmail,
+  onDeleted,
+  onAttachmentsChanged,
 }: HardwareDetailClientProps) {
   const router = useRouter();
   const { showToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
 
-  const [attachments, setAttachments] = useState<HardwareAttachment[]>(
-    entry.hardware_attachments ?? []
-  );
+  const attachments = entry.hardware_attachments ?? [];
   const [uploading, setUploading] = useState(false);
   const [copiedSerials, setCopiedSerials] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -77,7 +80,7 @@ export function HardwareDetailClient({
           ...item,
           signed_url: signedMap.get(item.file_path) ?? null,
         }));
-        setAttachments((current) => [...current, ...enriched]);
+        onAttachmentsChanged([...attachments, ...enriched]);
         showToast(
           `Uploaded ${uploaded.length} ${uploaded.length === 1 ? "file" : "files"}.`
         );
@@ -92,8 +95,8 @@ export function HardwareDetailClient({
   async function handleDeleteAttachment(attachment: HardwareAttachment) {
     const supabase = createClient();
     await deleteSingleAttachment(supabase, attachment);
-    setAttachments((current) => current.filter((item) => item.id !== attachment.id));
-    showToast(`Deleted "${attachment.file_name}".`);
+    onAttachmentsChanged(attachments.filter((item) => item.id !== attachment.id));
+    showToast("File deleted.");
   }
 
   async function handleDeleteEntry() {
@@ -101,9 +104,9 @@ export function HardwareDetailClient({
     try {
       const supabase = createClient();
       await deleteHardwareWithFiles(supabase, entry.id);
-      showToast(`Deleted "${entry.title}".`);
-      router.push(entry.client ? `/clients/${entry.client.id}` : "/hardware");
-      router.refresh();
+      onDeleted(entry.id);
+      showToast("Deleted.");
+      router.replace(entry.client ? `/clients/${entry.client.id}` : "/hardware");
     } catch (err) {
       showToast(getReadableError(err), "error");
       setDeleting(false);
@@ -118,7 +121,7 @@ export function HardwareDetailClient({
       setCopiedSerials(true);
       window.setTimeout(() => setCopiedSerials(false), 1800);
     } catch {
-      showToast("Could not copy serial numbers.", "error");
+      showToast("Could not copy.", "error");
     }
   }
 
@@ -126,25 +129,20 @@ export function HardwareDetailClient({
     <div className="mx-auto max-w-4xl">
       <PageHeader
         title={entry.title}
-        description={
-          entry.client
-            ? `Installed for ${entry.client.name}${entry.client.city ? ` (${entry.client.city})` : ""}`
-            : undefined
-        }
         backHref={entry.client ? `/clients/${entry.client.id}` : "/hardware"}
-        backLabel={entry.client ? `Back to ${entry.client.name}` : "Back to All Hardware"}
+        backLabel={entry.client ? entry.client.name : "Hardware"}
         actions={
           <>
             <Link
               href={`/hardware/new?duplicateFrom=${entry.id}`}
-              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3.5 text-sm font-medium text-neutral-900 transition hover:bg-neutral-50"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3.5 text-sm font-medium text-neutral-900 hover:bg-neutral-50"
             >
               <Files className="h-4 w-4" />
               Duplicate
             </Link>
             <Link
               href={`/hardware/${entry.id}/edit`}
-              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-neutral-950 px-4 text-sm font-semibold text-white transition hover:bg-neutral-800"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-neutral-950 px-4 text-sm font-semibold text-white hover:bg-neutral-800"
             >
               <Pencil className="h-4 w-4" />
               Edit
@@ -152,8 +150,8 @@ export function HardwareDetailClient({
             <button
               type="button"
               onClick={() => setDeleteOpen(true)}
-              aria-label="Delete hardware record"
-              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 text-sm font-medium text-[#DC2626] transition hover:border-red-200 hover:bg-red-50"
+              aria-label="Delete"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 text-sm font-medium text-[#DC2626] hover:border-red-200 hover:bg-red-50"
             >
               <Trash2 className="h-4 w-4" />
               <span className="hidden sm:inline">Delete</span>
@@ -162,9 +160,8 @@ export function HardwareDetailClient({
         }
       />
 
-      {/* Badges strip */}
+      {/* Badges */}
       <div className="mb-5 flex flex-wrap items-center gap-2">
-        <StatusBadge status={entry.status} />
         <WarrantyBadge warrantyExpiry={entry.warranty_expiry} showWhenNone />
         {entry.category && (
           <span className="inline-flex items-center rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-0.5 text-xs font-medium text-neutral-800">
@@ -176,16 +173,12 @@ export function HardwareDetailClient({
         </span>
       </div>
 
-      {/* Main Specifications */}
+      {/* Specs */}
       <section className="mb-6 rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
-        <h2 className="mb-4 text-base font-semibold text-neutral-950">
-          Hardware Details
-        </h2>
-
         <dl className="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-              Client Company
+              Client
             </dt>
             <dd className="mt-1 font-medium text-neutral-950">
               {entry.client ? (
@@ -213,14 +206,7 @@ export function HardwareDetailClient({
 
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-              Quantity
-            </dt>
-            <dd className="mt-1 font-medium text-neutral-950">{entry.quantity}</dd>
-          </div>
-
-          <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-              Installed Date
+              Date
             </dt>
             <dd className="mt-1 font-medium text-neutral-950">
               {formatDisplayDate(entry.installed_date)}
@@ -229,7 +215,7 @@ export function HardwareDetailClient({
 
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-              Warranty Expiry
+              Warranty
             </dt>
             <dd className="mt-1 font-medium text-neutral-950">
               {formatDisplayDate(entry.warranty_expiry)}
@@ -238,7 +224,7 @@ export function HardwareDetailClient({
 
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-              Installed By
+              Added By
             </dt>
             <dd className="mt-1 font-medium text-neutral-950">
               {entry.installed_by || "—"}
@@ -247,28 +233,17 @@ export function HardwareDetailClient({
 
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-              Invoice / Challan #
+              Invoice / Amount
             </dt>
             <dd className="mt-1 font-medium text-neutral-950">
-              {entry.invoice_number || "—"}
-            </dd>
-          </div>
-
-          <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-              Amount (INR)
-            </dt>
-            <dd className="mt-1 font-medium text-neutral-950">
-              {formatInr(entry.amount_inr)}
-            </dd>
-          </div>
-
-          <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-              Last Updated
-            </dt>
-            <dd className="mt-1 text-neutral-700">
-              {formatDisplayDate(entry.updated_at)}
+              {[
+                entry.invoice_number,
+                entry.amount_inr !== null && entry.amount_inr !== undefined
+                  ? formatInr(entry.amount_inr)
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ") || "—"}
             </dd>
           </div>
         </dl>
@@ -277,12 +252,12 @@ export function HardwareDetailClient({
           <div className="mt-5 border-t border-neutral-100 pt-4">
             <div className="mb-1.5 flex items-center justify-between gap-2">
               <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-                Serial Number(s) / Device ID
+                Serial Numbers
               </p>
               <button
                 type="button"
                 onClick={handleCopySerials}
-                className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-xs font-medium text-neutral-800 transition hover:bg-neutral-50"
+                className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-xs font-medium text-neutral-800 hover:bg-neutral-50"
               >
                 {copiedSerials ? (
                   <>
@@ -306,7 +281,7 @@ export function HardwareDetailClient({
         {entry.notes && (
           <div className="mt-5 border-t border-neutral-100 pt-4">
             <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-neutral-500">
-              Installation Notes / Location
+              Notes
             </p>
             <p className="whitespace-pre-line text-sm leading-relaxed text-neutral-800">
               {entry.notes}
@@ -315,17 +290,10 @@ export function HardwareDetailClient({
         )}
       </section>
 
-      {/* Attachments */}
+      {/* Files */}
       <section className="rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-neutral-950">
-              Photos &amp; Documents
-            </h2>
-            <p className="text-xs text-neutral-500">
-              JPG, PNG, WebP, or PDF up to 10 MB each.
-            </p>
-          </div>
+          <h2 className="text-base font-semibold text-neutral-950">Photos &amp; PDFs</h2>
 
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -354,38 +322,42 @@ export function HardwareDetailClient({
               type="button"
               disabled={uploading}
               onClick={() => cameraInputRef.current?.click()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 text-xs font-medium text-neutral-900 transition hover:bg-neutral-50 disabled:opacity-60 sm:hidden"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 text-xs font-medium text-neutral-900 sm:hidden"
             >
               <Camera className="h-3.5 w-3.5" />
-              Take Photo
+              Photo
             </button>
             <button
               type="button"
               disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3.5 text-xs font-medium text-neutral-900 transition hover:bg-neutral-50 disabled:opacity-60"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3.5 text-xs font-medium text-neutral-900 hover:bg-neutral-50 disabled:opacity-60"
             >
               {uploading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <Upload className="h-3.5 w-3.5" />
               )}
-              {uploading ? "Uploading..." : "Upload More"}
+              {uploading ? "Uploading..." : "Upload"}
             </button>
           </div>
         </div>
 
-        <AttachmentGallery
-          attachments={attachments}
-          onDelete={handleDeleteAttachment}
-        />
+        {loadingAttachments ? (
+          <div className="h-24 rounded-lg bg-neutral-100 animate-pulse" />
+        ) : (
+          <AttachmentGallery
+            attachments={attachments}
+            onDelete={handleDeleteAttachment}
+          />
+        )}
       </section>
 
       <ConfirmDialog
         open={deleteOpen}
-        title="Delete Hardware Record?"
-        description={`This permanently removes "${entry.title}" and all ${attachments.length} uploaded file(s). This cannot be undone.`}
-        confirmLabel="Delete Record"
+        title="Delete record?"
+        description={`Deletes "${entry.title}" and its uploaded files.`}
+        confirmLabel="Delete"
         destructive
         loading={deleting}
         onConfirm={handleDeleteEntry}

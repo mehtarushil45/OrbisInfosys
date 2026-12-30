@@ -1,6 +1,5 @@
 import { CheckCircle2, Database, KeyRound, ShieldCheck } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
-import { COMPANY_PROFILE } from "@/lib/constants";
 
 export default function SetupPage() {
   return (
@@ -85,10 +84,6 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...`}
             </span>
           </div>
         </div>
-
-        <p className="mt-6 text-center text-xs text-neutral-500">
-          {COMPANY_PROFILE.name} · {COMPANY_PROFILE.tagline}
-        </p>
       </div>
     </div>
   );

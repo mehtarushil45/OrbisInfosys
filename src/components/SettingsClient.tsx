@@ -1,15 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Building2,
-  Download,
-  Loader2,
-  Plus,
-  Tag,
-  Trash2,
-  Users,
-} from "lucide-react";
+import { Download, Loader2, Plus, Tag, Trash2, Users } from "lucide-react";
 import { COMPANY_PROFILE } from "@/lib/constants";
 import { buildCsv, getTodayIsoDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
@@ -21,22 +13,28 @@ import { PageHeader } from "./PageHeader";
 import { useToast } from "./Toast";
 
 interface SettingsClientProps {
-  initialTeamMembers: TeamMember[];
-  initialCategories: Category[];
+  teamMembers: TeamMember[];
+  categories: Category[];
+  onTeamMemberAdded: (member: TeamMember) => void;
+  onTeamMemberRemoved: (memberId: string) => void;
+  onCategoryAdded: (category: Category) => void;
+  onCategoryRemoved: (categoryId: string) => void;
 }
 
 export function SettingsClient({
-  initialTeamMembers,
-  initialCategories,
+  teamMembers,
+  categories,
+  onTeamMemberAdded,
+  onTeamMemberRemoved,
+  onCategoryAdded,
+  onCategoryRemoved,
 }: SettingsClientProps) {
   const { showToast } = useToast();
 
-  const [teamMembers, setTeamMembers] = useState(initialTeamMembers);
   const [newMemberName, setNewMemberName] = useState("");
   const [newMemberPhone, setNewMemberPhone] = useState("");
   const [addingMember, setAddingMember] = useState(false);
 
-  const [categories, setCategories] = useState(initialCategories);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [addingCategory, setAddingCategory] = useState(false);
 
@@ -67,9 +65,7 @@ export function SettingsClient({
         .single();
 
       if (error || !data) throw new Error(error?.message ?? "Could not add member.");
-      setTeamMembers((current) =>
-        [...current, data as TeamMember].sort((a, b) => a.name.localeCompare(b.name))
-      );
+      onTeamMemberAdded(data as TeamMember);
       setNewMemberName("");
       setNewMemberPhone("");
       showToast(`Added "${data.name}".`);
@@ -90,9 +86,7 @@ export function SettingsClient({
         .delete()
         .eq("id", pendingDeleteMember.id);
       if (error) throw new Error(error.message);
-      setTeamMembers((current) =>
-        current.filter((m) => m.id !== pendingDeleteMember.id)
-      );
+      onTeamMemberRemoved(pendingDeleteMember.id);
       showToast(`Removed "${pendingDeleteMember.name}".`);
       setPendingDeleteMember(null);
     } catch (err) {
@@ -113,10 +107,7 @@ export function SettingsClient({
     setAddingCategory(true);
     try {
       const supabase = createClient();
-      const maxOrder = categories.reduce(
-        (max, cat) => Math.max(max, cat.sort_order),
-        0
-      );
+      const maxOrder = categories.reduce((max, cat) => Math.max(max, cat.sort_order), 0);
       const { data, error } = await supabase
         .from("categories")
         .insert({ name: parsed.data.name, sort_order: maxOrder + 10 })
@@ -124,9 +115,9 @@ export function SettingsClient({
         .single();
 
       if (error || !data) throw new Error(error?.message ?? "Could not add category.");
-      setCategories((current) => [...current, data as Category]);
+      onCategoryAdded(data as Category);
       setNewCategoryName("");
-      showToast(`Added category "${data.name}".`);
+      showToast(`Added "${data.name}".`);
     } catch (err) {
       showToast(getReadableError(err), "error");
     } finally {
@@ -144,10 +135,8 @@ export function SettingsClient({
         .delete()
         .eq("id", pendingDeleteCategory.id);
       if (error) throw new Error(error.message);
-      setCategories((current) =>
-        current.filter((c) => c.id !== pendingDeleteCategory.id)
-      );
-      showToast(`Deleted category "${pendingDeleteCategory.name}".`);
+      onCategoryRemoved(pendingDeleteCategory.id);
+      showToast(`Deleted "${pendingDeleteCategory.name}".`);
       setPendingDeleteCategory(null);
     } catch (err) {
       showToast(getReadableError(err), "error");
@@ -179,7 +168,6 @@ export function SettingsClient({
             "Address",
             "GSTIN",
             "Notes",
-            "Created At",
           ],
           ((data ?? []) as Client[]).map((row) => [
             row.name,
@@ -190,11 +178,10 @@ export function SettingsClient({
             row.address,
             row.gstin,
             row.notes,
-            row.created_at,
           ])
         );
         downloadTextFile(csv, `orbis-clients-${dateStamp}.csv`, "text/csv;charset=utf-8");
-        showToast("Downloaded clients CSV backup.");
+        showToast("Downloaded clients CSV.");
       } else if (kind === "hardware") {
         const { data, error } = await supabase
           .from("hardware_entries")
@@ -206,16 +193,15 @@ export function SettingsClient({
           [
             "Client",
             "Category",
-            "Item Title",
+            "Item",
             "Qty",
             "Brand",
             "Model",
             "Serial Numbers",
-            "Installed Date",
+            "Date",
             "Warranty Expiry",
-            "Status",
-            "Installed By",
-            "Invoice Number",
+            "Added By",
+            "Invoice #",
             "Amount (INR)",
             "Notes",
           ],
@@ -237,7 +223,6 @@ export function SettingsClient({
               raw.serial_numbers,
               raw.installed_date,
               raw.warranty_expiry,
-              raw.status,
               raw.installed_by,
               raw.invoice_number,
               raw.amount_inr,
@@ -246,7 +231,7 @@ export function SettingsClient({
           })
         );
         downloadTextFile(csv, `orbis-hardware-${dateStamp}.csv`, "text/csv;charset=utf-8");
-        showToast("Downloaded hardware CSV backup.");
+        showToast("Downloaded hardware CSV.");
       } else {
         const [clientsRes, hardwareRes, attachmentsRes, categoriesRes, teamRes] =
           await Promise.all([
@@ -278,7 +263,7 @@ export function SettingsClient({
           `orbis-backup-${dateStamp}.json`,
           "application/json;charset=utf-8"
         );
-        showToast("Downloaded full JSON backup.");
+        showToast("Downloaded backup JSON.");
       }
     } catch (err) {
       showToast(getReadableError(err), "error");
@@ -288,24 +273,14 @@ export function SettingsClient({
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader
-        title="Settings & Backup"
-        description="Manage technician name shortcuts, hardware categories, and data backups."
-      />
+    <div className="mx-auto max-w-4xl space-y-5">
+      <PageHeader title="Settings" />
 
-      {/* Team Member Names (No RBAC) */}
-      <section className="rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
-        <div className="mb-4 flex items-start gap-3">
-          <Users className="mt-0.5 h-5 w-5 shrink-0 text-neutral-700" />
-          <div>
-            <h2 className="text-base font-semibold text-neutral-950">
-              Team Members (Quick Pick List)
-            </h2>
-            <p className="text-xs text-neutral-600">
-              Plain names shown as one-tap suggestions in &ldquo;Installed By&rdquo;. Every logged-in member has full equal access (no roles).
-            </p>
-          </div>
+      {/* Team */}
+      <section className="rounded-xl border border-neutral-200 bg-white p-5">
+        <div className="mb-3.5 flex items-center gap-2.5">
+          <Users className="h-4 w-4 shrink-0 text-neutral-700" />
+          <h2 className="text-base font-semibold text-neutral-950">Team</h2>
         </div>
 
         <form onSubmit={handleAddMember} className="mb-4 flex flex-col gap-2 sm:flex-row">
@@ -313,20 +288,20 @@ export function SettingsClient({
             type="text"
             value={newMemberName}
             onChange={(e) => setNewMemberName(e.target.value)}
-            placeholder="Member name (e.g., Rahul)"
-            className="h-10 flex-1 rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950"
+            placeholder="Name"
+            className="h-11 flex-1 rounded-lg border border-neutral-300 bg-white px-3 text-base text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none sm:h-10 sm:text-sm"
           />
           <input
             type="tel"
             value={newMemberPhone}
             onChange={(e) => setNewMemberPhone(e.target.value)}
             placeholder="Phone (optional)"
-            className="h-10 sm:w-44 rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950"
+            className="h-11 rounded-lg border border-neutral-300 bg-white px-3 text-base text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none sm:h-10 sm:w-44 sm:text-sm"
           />
           <button
             type="submit"
             disabled={addingMember}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-neutral-950 px-4 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:opacity-60"
+            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-neutral-950 px-4 text-sm font-semibold text-white hover:bg-neutral-800 disabled:opacity-60 sm:h-10"
           >
             {addingMember ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -338,9 +313,7 @@ export function SettingsClient({
         </form>
 
         {teamMembers.length === 0 ? (
-          <p className="text-sm text-neutral-500">
-            No team member names added yet. You can still type names directly on hardware forms.
-          </p>
+          <p className="text-sm text-neutral-500">No names added yet.</p>
         ) : (
           <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200">
             {teamMembers.map((member) => (
@@ -358,7 +331,7 @@ export function SettingsClient({
                   type="button"
                   onClick={() => setPendingDeleteMember(member)}
                   aria-label={`Remove ${member.name}`}
-                  className="rounded-md p-1.5 text-neutral-400 transition hover:bg-red-50 hover:text-[#DC2626]"
+                  className="rounded-md p-1.5 text-neutral-400 hover:bg-red-50 hover:text-[#DC2626]"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -369,17 +342,10 @@ export function SettingsClient({
       </section>
 
       {/* Categories */}
-      <section className="rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
-        <div className="mb-4 flex items-start gap-3">
-          <Tag className="mt-0.5 h-5 w-5 shrink-0 text-neutral-700" />
-          <div>
-            <h2 className="text-base font-semibold text-neutral-950">
-              Hardware Categories
-            </h2>
-            <p className="text-xs text-neutral-600">
-              Add categories anytime. Deleting a category keeps all hardware records safe (marked Uncategorized).
-            </p>
-          </div>
+      <section className="rounded-xl border border-neutral-200 bg-white p-5">
+        <div className="mb-3.5 flex items-center gap-2.5">
+          <Tag className="h-4 w-4 shrink-0 text-neutral-700" />
+          <h2 className="text-base font-semibold text-neutral-950">Categories</h2>
         </div>
 
         <form onSubmit={handleAddCategory} className="mb-4 flex flex-col gap-2 sm:flex-row">
@@ -387,20 +353,20 @@ export function SettingsClient({
             type="text"
             value={newCategoryName}
             onChange={(e) => setNewCategoryName(e.target.value)}
-            placeholder="New category (e.g., Biometric / Attendance)"
-            className="h-10 flex-1 rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950"
+            placeholder="New category"
+            className="h-11 flex-1 rounded-lg border border-neutral-300 bg-white px-3 text-base text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none sm:h-10 sm:text-sm"
           />
           <button
             type="submit"
             disabled={addingCategory}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-neutral-950 px-4 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:opacity-60"
+            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-neutral-950 px-4 text-sm font-semibold text-white hover:bg-neutral-800 disabled:opacity-60 sm:h-10"
           >
             {addingCategory ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Plus className="h-4 w-4" />
             )}
-            Add Category
+            Add
           </button>
         </form>
 
@@ -417,8 +383,8 @@ export function SettingsClient({
                 <button
                   type="button"
                   onClick={() => setPendingDeleteCategory(cat)}
-                  aria-label={`Delete category ${cat.name}`}
-                  className="rounded-full p-0.5 text-neutral-400 transition hover:bg-red-100 hover:text-[#DC2626]"
+                  aria-label={`Delete ${cat.name}`}
+                  className="rounded-full p-0.5 text-neutral-400 hover:bg-red-100 hover:text-[#DC2626]"
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
@@ -428,18 +394,11 @@ export function SettingsClient({
         )}
       </section>
 
-      {/* Backups */}
-      <section className="rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
-        <div className="mb-4 flex items-start gap-3">
-          <Download className="mt-0.5 h-5 w-5 shrink-0 text-neutral-700" />
-          <div>
-            <h2 className="text-base font-semibold text-neutral-950">
-              Export &amp; Data Backup
-            </h2>
-            <p className="text-xs text-neutral-600">
-              Download spreadsheets or a JSON backup of all your records anytime.
-            </p>
-          </div>
+      {/* Export */}
+      <section className="rounded-xl border border-neutral-200 bg-white p-5">
+        <div className="mb-3.5 flex items-center gap-2.5">
+          <Download className="h-4 w-4 shrink-0 text-neutral-700" />
+          <h2 className="text-base font-semibold text-neutral-950">Backup</h2>
         </div>
 
         <div className="flex flex-wrap gap-2.5">
@@ -447,85 +406,48 @@ export function SettingsClient({
             type="button"
             disabled={Boolean(exporting)}
             onClick={() => handleExport("clients")}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-900 transition hover:bg-neutral-50 disabled:opacity-60"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-900 hover:bg-neutral-50 disabled:opacity-60"
           >
             {exporting === "clients" ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Download className="h-4 w-4" />
             )}
-            Clients (CSV)
+            Clients CSV
           </button>
           <button
             type="button"
             disabled={Boolean(exporting)}
             onClick={() => handleExport("hardware")}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-900 transition hover:bg-neutral-50 disabled:opacity-60"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-900 hover:bg-neutral-50 disabled:opacity-60"
           >
             {exporting === "hardware" ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Download className="h-4 w-4" />
             )}
-            All Hardware (CSV)
+            Hardware CSV
           </button>
           <button
             type="button"
             disabled={Boolean(exporting)}
             onClick={() => handleExport("json")}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-neutral-950 px-4 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:opacity-60"
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-neutral-950 px-4 text-sm font-semibold text-white hover:bg-neutral-800 disabled:opacity-60"
           >
             {exporting === "json" ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Download className="h-4 w-4" />
             )}
-            Full Backup (JSON)
+            Full Backup
           </button>
         </div>
       </section>
 
-      {/* Company Profile */}
-      <section className="rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
-        <div className="mb-3 flex items-start gap-3">
-          <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-neutral-700" />
-          <div>
-            <h2 className="text-base font-semibold text-neutral-950">
-              Company Profile (Printed on Summaries)
-            </h2>
-            <p className="text-xs text-neutral-600">{COMPANY_PROFILE.tagline}</p>
-          </div>
-        </div>
-
-        <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-xs font-medium text-neutral-500">Office Address</dt>
-            <dd className="mt-0.5 text-neutral-900">
-              {COMPANY_PROFILE.addressLine1} {COMPANY_PROFILE.addressLine2}{" "}
-              {COMPANY_PROFILE.addressLine3}
-            </dd>
-          </div>
-          <div className="space-y-1.5">
-            <div>
-              <dt className="text-xs font-medium text-neutral-500">Phone</dt>
-              <dd className="text-neutral-900">{COMPANY_PROFILE.phone}</dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium text-neutral-500">Email</dt>
-              <dd className="text-neutral-900">{COMPANY_PROFILE.email}</dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium text-neutral-500">GSTIN / UIN</dt>
-              <dd className="font-mono text-neutral-900">{COMPANY_PROFILE.gstin}</dd>
-            </div>
-          </div>
-        </dl>
-      </section>
-
       <ConfirmDialog
         open={Boolean(pendingDeleteMember)}
-        title="Remove Team Member?"
-        description={`Remove "${pendingDeleteMember?.name ?? ""}" from the quick-pick list? Past hardware records that mention this name are not affected.`}
+        title="Remove member?"
+        description={`Remove "${pendingDeleteMember?.name ?? ""}" from the list?`}
         confirmLabel="Remove"
         destructive
         loading={deleting}
@@ -535,9 +457,9 @@ export function SettingsClient({
 
       <ConfirmDialog
         open={Boolean(pendingDeleteCategory)}
-        title="Delete Category?"
-        description={`Delete "${pendingDeleteCategory?.name ?? ""}"? Hardware entries in this category will remain safe and show as Uncategorized.`}
-        confirmLabel="Delete Category"
+        title="Delete category?"
+        description={`Delete "${pendingDeleteCategory?.name ?? ""}"? Items stay safe.`}
+        confirmLabel="Delete"
         destructive
         loading={deleting}
         onConfirm={handleConfirmDeleteCategory}

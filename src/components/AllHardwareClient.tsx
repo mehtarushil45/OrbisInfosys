@@ -3,18 +3,17 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { HardDrive, Paperclip, Plus, Search, X } from "lucide-react";
-import { HARDWARE_STATUS_OPTIONS } from "@/lib/constants";
 import { formatDisplayDate, formatInr, getWarrantyState } from "@/lib/format";
 import type { Category, HardwareEntry, TeamMember } from "@/lib/types";
 import { EmptyState } from "./EmptyState";
 import { PageHeader } from "./PageHeader";
-import { StatusBadge } from "./StatusBadge";
 import { WarrantyBadge } from "./WarrantyBadge";
 
 interface AllHardwareClientProps {
   entries: HardwareEntry[];
   categories: Category[];
   teamMembers: TeamMember[];
+  loading: boolean;
   initialWarrantyFilter?: string;
   errorMessage?: string | null;
 }
@@ -23,12 +22,12 @@ export function AllHardwareClient({
   entries,
   categories,
   teamMembers,
+  loading,
   initialWarrantyFilter = "all",
   errorMessage,
 }: AllHardwareClientProps) {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
   const [warrantyFilter, setWarrantyFilter] = useState(initialWarrantyFilter);
   const [techFilter, setTechFilter] = useState("all");
 
@@ -52,7 +51,6 @@ export function AllHardwareClient({
       ) {
         return false;
       }
-      if (statusFilter !== "all" && entry.status !== statusFilter) return false;
       if (techFilter !== "all" && entry.installed_by !== techFilter) return false;
       if (warrantyFilter !== "all") {
         const w = getWarrantyState(entry.warranty_expiry);
@@ -81,19 +79,17 @@ export function AllHardwareClient({
       }
       return true;
     });
-  }, [entries, search, categoryFilter, statusFilter, warrantyFilter, techFilter]);
+  }, [entries, search, categoryFilter, warrantyFilter, techFilter]);
 
   const hasActiveFilters =
     search.trim().length > 0 ||
     categoryFilter !== "all" ||
-    statusFilter !== "all" ||
     warrantyFilter !== "all" ||
     techFilter !== "all";
 
   function clearFilters() {
     setSearch("");
     setCategoryFilter("all");
-    setStatusFilter("all");
     setWarrantyFilter("all");
     setTechFilter("all");
   }
@@ -101,12 +97,12 @@ export function AllHardwareClient({
   return (
     <div>
       <PageHeader
-        title="All Hardware"
-        description={`Showing ${filtered.length} of ${entries.length} ${entries.length === 1 ? "record" : "records"} across all clients.`}
+        title="Hardware"
         actions={
           <Link
             href="/hardware/new"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-neutral-950 px-4 text-sm font-semibold text-white transition hover:bg-neutral-800"
+            prefetch
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-neutral-950 px-4 text-sm font-semibold text-white transition hover:bg-neutral-800 sm:h-10 sm:rounded-lg"
           >
             <Plus className="h-4 w-4" />
             Add Hardware
@@ -120,9 +116,9 @@ export function AllHardwareClient({
         </div>
       )}
 
-      {entries.length > 0 && (
-        <section className="mb-5 rounded-xl border border-neutral-200 bg-white p-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      {!loading && entries.length > 0 && (
+        <section className="mb-5 rounded-xl border border-neutral-200 bg-white p-3.5 sm:p-4">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             <div className="relative sm:col-span-2 lg:col-span-2">
               <Search
                 aria-hidden="true"
@@ -132,8 +128,8 @@ export function AllHardwareClient({
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search item, client, brand, serial #, invoice..."
-                className="h-10 w-full rounded-lg border border-neutral-300 bg-white pr-9 pl-9 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950"
+                placeholder="Search item, client, brand, serial..."
+                className="h-11 w-full rounded-lg border border-neutral-300 bg-white pr-9 pl-9 text-base text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none sm:h-10 sm:text-sm"
               />
               {search && (
                 <button
@@ -151,7 +147,7 @@ export function AllHardwareClient({
               aria-label="Filter by category"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="h-10 rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-950 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950"
+              className="h-11 rounded-lg border border-neutral-300 bg-white px-3 text-base text-neutral-950 focus:border-neutral-950 focus:outline-none sm:h-10 sm:text-sm"
             >
               <option value="all">All Categories</option>
               {categories.map((cat) => (
@@ -159,93 +155,85 @@ export function AllHardwareClient({
                   {cat.name}
                 </option>
               ))}
-              <option value="uncategorized">Uncategorized</option>
+              <option value="uncategorized">Other</option>
             </select>
 
             <select
               aria-label="Filter by warranty"
               value={warrantyFilter}
               onChange={(e) => setWarrantyFilter(e.target.value)}
-              className="h-10 rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-950 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950"
+              className="h-11 rounded-lg border border-neutral-300 bg-white px-3 text-base text-neutral-950 focus:border-neutral-950 focus:outline-none sm:h-10 sm:text-sm"
             >
-              <option value="all">All Warranties</option>
-              <option value="expiring">Expiring (60 days)</option>
+              <option value="all">All Warranty</option>
+              <option value="expiring">Expiring Soon</option>
               <option value="expired">Expired</option>
-              <option value="active">Under Warranty</option>
-            </select>
-
-            <select
-              aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-10 rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-950 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950"
-            >
-              <option value="all">All Statuses</option>
-              {HARDWARE_STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.shortLabel}
-                </option>
-              ))}
+              <option value="active">Valid</option>
             </select>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            {techOptions.length > 0 ? (
-              <div className="flex items-center gap-2">
-                <label htmlFor="tech-filter" className="text-xs font-medium text-neutral-600">
-                  Installed by:
-                </label>
+          {(techOptions.length > 0 || hasActiveFilters) && (
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+              {techOptions.length > 0 ? (
                 <select
-                  id="tech-filter"
+                  aria-label="Filter by team member"
                   value={techFilter}
                   onChange={(e) => setTechFilter(e.target.value)}
-                  className="h-8 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-950 focus:border-neutral-950 focus:outline-none"
+                  className="h-9 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-950 focus:border-neutral-950 focus:outline-none"
                 >
-                  <option value="all">Anyone</option>
+                  <option value="all">All Members</option>
                   {techOptions.map((name) => (
                     <option key={name} value={name}>
                       {name}
                     </option>
                   ))}
                 </select>
-              </div>
-            ) : (
-              <span />
-            )}
+              ) : (
+                <span />
+              )}
 
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="text-xs font-semibold text-neutral-700 underline underline-offset-2 hover:text-neutral-950"
-              >
-                Clear all filters
-              </button>
-            )}
-          </div>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="text-xs font-semibold text-neutral-700 underline underline-offset-2 hover:text-neutral-950"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          )}
         </section>
       )}
 
-      {entries.length === 0 ? (
+      {loading ? (
+        <div className="space-y-3 animate-pulse">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="space-y-2 rounded-xl border border-neutral-200 bg-white p-4">
+              <div className="h-4 w-3/4 rounded bg-neutral-200" />
+              <div className="h-3 w-1/2 rounded bg-neutral-200/70" />
+            </div>
+          ))}
+        </div>
+      ) : entries.length === 0 ? (
         <EmptyState
           icon={<HardDrive className="h-5 w-5" />}
-          title="No hardware records yet"
-          description="When your team supplies CCTV, networking gear, computers, or accessories to a client, record it here."
+          title="No hardware yet"
+          description="Add your first hardware item."
           action={
             <Link
               href="/hardware/new"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-neutral-950 px-5 text-sm font-semibold text-white transition hover:bg-neutral-800"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-neutral-950 px-5 text-sm font-semibold text-white hover:bg-neutral-800"
             >
               <Plus className="h-4 w-4" />
-              Add First Hardware Record
+              Add Hardware
             </Link>
           }
         />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={<Search className="h-5 w-5" />}
-          title="No matching records"
-          description="Try clearing or adjusting your search and filter options."
+          title="No match"
+          description="Try clearing your filters."
           action={
             <button
               type="button"
@@ -268,9 +256,8 @@ export function AllHardwareClient({
                     <th className="px-4 py-3">Client</th>
                     <th className="px-4 py-3">Category</th>
                     <th className="px-4 py-3 text-center">Qty</th>
-                    <th className="px-4 py-3">Installed</th>
+                    <th className="px-4 py-3">Date</th>
                     <th className="px-4 py-3">Warranty</th>
-                    <th className="px-4 py-3">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-200">
@@ -278,9 +265,10 @@ export function AllHardwareClient({
                     const fileCount = item.hardware_attachments?.length ?? 0;
                     return (
                       <tr key={item.id} className="transition hover:bg-neutral-50">
-                        <td className="max-w-[280px] px-4 py-3.5 align-top">
+                        <td className="max-w-[300px] px-4 py-3.5 align-top">
                           <Link
                             href={`/hardware/${item.id}`}
+                            prefetch
                             className="block font-semibold text-neutral-950 hover:underline"
                           >
                             {item.title}
@@ -306,6 +294,7 @@ export function AllHardwareClient({
                           {item.client ? (
                             <Link
                               href={`/clients/${item.client.id}`}
+                              prefetch
                               className="font-medium text-neutral-900 hover:underline"
                             >
                               {item.client.name}
@@ -318,7 +307,7 @@ export function AllHardwareClient({
                           )}
                         </td>
                         <td className="px-4 py-3.5 align-top text-xs text-neutral-700">
-                          {item.category?.name ?? "Uncategorized"}
+                          {item.category?.name ?? "—"}
                         </td>
                         <td className="px-4 py-3.5 text-center align-top font-medium text-neutral-950">
                           {item.quantity}
@@ -326,14 +315,11 @@ export function AllHardwareClient({
                         <td className="px-4 py-3.5 align-top text-xs text-neutral-700 whitespace-nowrap">
                           <p>{formatDisplayDate(item.installed_date)}</p>
                           {item.installed_by && (
-                            <p className="text-neutral-500">by {item.installed_by}</p>
+                            <p className="text-neutral-500">{item.installed_by}</p>
                           )}
                         </td>
                         <td className="px-4 py-3.5 align-top">
                           <WarrantyBadge warrantyExpiry={item.warranty_expiry} showWhenNone />
-                        </td>
-                        <td className="px-4 py-3.5 align-top">
-                          <StatusBadge status={item.status} compact />
                         </td>
                       </tr>
                     );
@@ -349,6 +335,7 @@ export function AllHardwareClient({
               <Link
                 key={item.id}
                 href={`/hardware/${item.id}`}
+                prefetch
                 className="block rounded-xl border border-neutral-200 bg-white p-4 transition hover:border-neutral-400"
               >
                 <div className="flex items-start justify-between gap-2">
@@ -362,28 +349,25 @@ export function AllHardwareClient({
                     </p>
                   </div>
                   <span className="shrink-0 rounded bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-800">
-                    × {item.quantity}
+                    ×{item.quantity}
                   </span>
                 </div>
-                <p className="mt-2 text-xs text-neutral-500">
-                  {[
-                    item.brand,
-                    formatDisplayDate(item.installed_date),
-                    item.installed_by ? `by ${item.installed_by}` : null,
-                  ]
+                <p className="mt-1.5 text-xs text-neutral-500">
+                  {[item.brand, formatDisplayDate(item.installed_date), item.installed_by]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                  <WarrantyBadge warrantyExpiry={item.warranty_expiry} />
-                  <StatusBadge status={item.status} compact />
-                  {(item.hardware_attachments?.length ?? 0) > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-neutral-200 px-2 py-0.5 text-[11px] text-neutral-600">
-                      <Paperclip className="h-3 w-3" />
-                      {item.hardware_attachments?.length}
-                    </span>
-                  )}
-                </div>
+                {(item.warranty_expiry || (item.hardware_attachments?.length ?? 0) > 0) && (
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    <WarrantyBadge warrantyExpiry={item.warranty_expiry} />
+                    {(item.hardware_attachments?.length ?? 0) > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-neutral-200 px-2 py-0.5 text-[11px] text-neutral-600">
+                        <Paperclip className="h-3 w-3" />
+                        {item.hardware_attachments?.length}
+                      </span>
+                    )}
+                  </div>
+                )}
               </Link>
             ))}
           </div>

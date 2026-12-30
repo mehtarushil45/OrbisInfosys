@@ -1,25 +1,43 @@
+"use client";
+
+import { useEffect } from "react";
 import { SettingsClient } from "@/components/SettingsClient";
-import { createClient } from "@/lib/supabase/server";
-import type { Category, TeamMember } from "@/lib/types";
+import { usePortal } from "@/lib/portal-store";
 
-export const dynamic = "force-dynamic";
+export default function SettingsPage() {
+  const {
+    teamMembers,
+    categories,
+    loading,
+    refresh,
+    upsertTeamMember,
+    removeTeamMember,
+    upsertCategory,
+    removeCategory,
+  } = usePortal();
 
-export default async function SettingsPage() {
-  const supabase = await createClient();
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
-  const [teamRes, categoriesRes] = await Promise.all([
-    supabase.from("team_members").select("*").order("name", { ascending: true }),
-    supabase
-      .from("categories")
-      .select("*")
-      .order("sort_order", { ascending: true })
-      .order("name", { ascending: true }),
-  ]);
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-5 animate-pulse">
+        <div className="h-8 w-36 rounded bg-neutral-200" />
+        <div className="h-44 rounded-xl border border-neutral-200 bg-white" />
+        <div className="h-36 rounded-xl border border-neutral-200 bg-white" />
+      </div>
+    );
+  }
 
   return (
     <SettingsClient
-      initialTeamMembers={(teamRes.data ?? []) as TeamMember[]}
-      initialCategories={(categoriesRes.data ?? []) as Category[]}
+      teamMembers={teamMembers}
+      categories={categories}
+      onTeamMemberAdded={upsertTeamMember}
+      onTeamMemberRemoved={removeTeamMember}
+      onCategoryAdded={upsertCategory}
+      onCategoryRemoved={removeCategory}
     />
   );
 }

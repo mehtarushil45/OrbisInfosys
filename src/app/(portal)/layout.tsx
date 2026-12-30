@@ -1,11 +1,9 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { isSupabaseConfigured } from "@/lib/env";
-import { getCurrentUser } from "@/lib/supabase/server";
+import { PortalProvider } from "@/lib/portal-store";
 
-export const dynamic = "force-dynamic";
-
-export default async function PortalLayout({
+export default function PortalLayout({
   children,
 }: {
   children: React.ReactNode;
@@ -14,10 +12,9 @@ export default async function PortalLayout({
     redirect("/setup");
   }
 
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect("/login");
-  }
-
-  return <AppShell userEmail={user.email ?? "Team Member"}>{children}</AppShell>;
+  return (
+    <PortalProvider>
+      <AppShell>{children}</AppShell>
+    </PortalProvider>
+  );
 }

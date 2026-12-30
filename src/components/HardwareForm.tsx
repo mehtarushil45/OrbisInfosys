@@ -5,17 +5,12 @@ import { useRouter } from "next/navigation";
 import {
   Camera,
   FileText,
-  Info,
   Loader2,
   Plus,
   Trash2,
   Upload,
 } from "lucide-react";
-import {
-  ACCEPTED_UPLOAD_EXTENSIONS,
-  HARDWARE_STATUS_OPTIONS,
-  type HardwareStatus,
-} from "@/lib/constants";
+import { ACCEPTED_UPLOAD_EXTENSIONS } from "@/lib/constants";
 import { uploadHardwareAttachments } from "@/lib/data";
 import { formatFileSize, getTodayIsoDate, isImageMime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
@@ -45,6 +40,8 @@ interface HardwareFormProps {
   userEmail: string | null;
   initialEntry?: HardwareEntry | null;
   preselectedClientId?: string;
+  onClientCreated?: (client: Client) => void;
+  onSaved?: () => void;
 }
 
 export function HardwareForm({
@@ -55,6 +52,8 @@ export function HardwareForm({
   userEmail,
   initialEntry,
   preselectedClientId,
+  onClientCreated,
+  onSaved,
 }: HardwareFormProps) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -86,9 +85,6 @@ export function HardwareForm({
   );
   const [warrantyExpiry, setWarrantyExpiry] = useState(
     initialEntry?.warranty_expiry ?? ""
-  );
-  const [status, setStatus] = useState<HardwareStatus>(
-    initialEntry?.status ?? "active"
   );
   const [installedBy, setInstalledBy] = useState(initialEntry?.installed_by ?? "");
   const [invoiceNumber, setInvoiceNumber] = useState(
@@ -167,7 +163,7 @@ export function HardwareForm({
       serial_numbers: serialNumbers,
       installed_date: installedDate,
       warranty_expiry: warrantyExpiry,
-      status,
+      status: initialEntry?.status ?? "active",
       installed_by: installedBy,
       invoice_number: invoiceNumber,
       amount_inr: amountInr,
@@ -241,8 +237,8 @@ export function HardwareForm({
         showToast(mode === "edit" ? "Hardware entry updated." : "Hardware entry saved.");
       }
 
-      router.push(`/hardware/${savedId}`);
-      router.refresh();
+      onSaved?.();
+      router.replace(`/hardware/${savedId}`);
     } catch (err) {
       setFormError(getReadableError(err));
       setSavingLabel(null);
@@ -532,26 +528,8 @@ export function HardwareForm({
             </div>
 
             <div>
-              <label htmlFor="hw-status" className="mb-1.5 block text-sm font-medium text-neutral-900">
-                Status
-              </label>
-              <select
-                id="hw-status"
-                value={status}
-                onChange={(e) => setStatus(e.target.value as HardwareStatus)}
-                className="h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 text-base text-neutral-950 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 sm:h-10 sm:text-sm"
-              >
-                {HARDWARE_STATUS_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
               <label htmlFor="hw-tech" className="mb-1.5 block text-sm font-medium text-neutral-900">
-                Installed By
+                Added By
               </label>
               <input
                 id="hw-tech"
@@ -637,18 +615,12 @@ export function HardwareForm({
               </label>
               <textarea
                 id="hw-notes"
-                rows={3}
+                rows={2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="e.g., 2 cameras at main gate, 2 inside reception. DVR placed in 1st floor rack."
+                placeholder="Location or short note"
                 className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-base text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 sm:py-2 sm:text-sm"
               />
-              <p className="mt-1.5 flex items-start gap-1.5 text-xs text-neutral-500">
-                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>
-                  Avoid saving raw DVR/Wi-Fi passwords here—note device location, IP/port, or contact reference instead.
-                </span>
-              </p>
             </div>
           </div>
         </section>
@@ -795,6 +767,7 @@ export function HardwareForm({
         userEmail={userEmail}
         onClose={() => setNewClientOpen(false)}
         onSaved={(newClient) => {
+          onClientCreated?.(newClient);
           setClientOptions((current) =>
             [...current, { id: newClient.id, name: newClient.name, city: newClient.city }].sort(
               (a, b) => a.name.localeCompare(b.name)

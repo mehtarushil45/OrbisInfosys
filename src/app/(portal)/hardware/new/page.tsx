@@ -1,70 +1,74 @@
+"use client";
+
+import { Suspense, useEffect, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import { HardwareForm } from "@/components/HardwareForm";
 import { PageHeader } from "@/components/PageHeader";
-import { createClient, getCurrentUser } from "@/lib/supabase/server";
-import type { Category, Client, HardwareEntry, TeamMember } from "@/lib/types";
+import { usePortal } from "@/lib/portal-store";
+import type { HardwareEntry } from "@/lib/types";
 
-export const dynamic = "force-dynamic";
+function NewHardwareInner() {
+  const searchParams = useSearchParams();
+  const clientId = searchParams.get("clientId") ?? undefined;
+  const duplicateFrom = searchParams.get("duplicateFrom") ?? undefined;
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const { clients, hardware, categories, teamMembers, userEmail, loading, refresh, upsertClient } =
+    usePortal();
 
-export default async function NewHardwarePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ clientId?: string; duplicateFrom?: string }>;
-}) {
-  const { clientId, duplicateFrom } = await searchParams;
-  const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
-  const [clientsRes, categoriesRes, teamRes, dupRes] = await Promise.all([
-    supabase
-      .from("clients")
-      .select("id, name, city")
-      .order("name", { ascending: true }),
-    supabase
-      .from("categories")
-      .select("*")
-      .order("sort_order", { ascending: true })
-      .order("name", { ascending: true }),
-    supabase.from("team_members").select("*").order("name", { ascending: true }),
-    duplicateFrom && UUID_REGEX.test(duplicateFrom)
-      ? supabase
-          .from("hardware_entries")
-          .select("*")
-          .eq("id", duplicateFrom)
-          .single()
-      : Promise.resolve({ data: null }),
-  ]);
+  const clientOptions = useMemo(
+    () =>
+      clients
+        .map((c) => ({ id: c.id, name: c.name, city: c.city }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [clients]
+  );
 
-  const clients = (clientsRes.data ?? []) as Pick<Client, "id" | "name" | "city">[];
-  const preselectedClientId =
-    clientId && UUID_REGEX.test(clientId) ? clientId : undefined;
-  const duplicateEntry = dupRes.data
-    ? ({
-        ...(dupRes.data as HardwareEntry),
-        serial_numbers: null,
-        invoice_number: null,
-      } as HardwareEntry)
-    : null;
+  const duplicateEntry = useMemo<HardwareEntry | null>(() => {
+    if (!duplicateFrom) return null;
+    const found = hardware.find((item) => item.id === duplicateFrom);
+    if (!found) return null;
+    return { ...found, serial_numbers: null, invoice_number: null };
+  }, [duplicateFrom, hardware]);
 
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
-        title="Add Hardware Record"
-        description="Log hardware, CCTV, networking, or IT equipment supplied to a client company."
-        backHref={preselectedClientId ? `/clients/${preselectedClientId}` : "/hardware"}
-        backLabel={preselectedClientId ? "Back to Client" : "Back to Hardware"}
+        title="Add Hardware"
+        backHref={clientId ? `/clients/${clientId}` : "/hardware"}
+        backLabel={clientId ? "Back to Client" : "Hardware"}
       />
 
-      <HardwareForm
-        mode="create"
-        clients={clients}
-        categories={(categoriesRes.data ?? []) as Category[]}
-        teamMembers={(teamRes.data ?? []) as TeamMember[]}
-        userEmail={user?.email ?? null}
-        initialEntry={duplicateEntry}
-        preselectedClientId={preselectedClientId}
-      />
+      {loading ? (
+        <div className="space-y-4 animate-pulse">
+          <div className="h-36 rounded-xl border border-neutral-200 bg-white" />
+          <div className="h-64 rounded-xl border border-neutral-200 bg-white" />
+        </div>
+      ) : (
+        <HardwareForm
+          key={`${clientId ?? "none"}-${duplicateFrom ?? "new"}`}
+          mode="create"
+          clients={clientOptions}
+          categories={categories}
+          teamMembers={teamMembers}
+          userEmail={userEmail || null}
+          initialEntry={duplicateEntry}
+          preselectedClientId={clientId}
+          onClientCreated={upsertClient}
+          onSaved={() => void refresh({ force: true })}
+        />
+      )}
     </div>
+  );
+}
+
+export default function NewHardwarePage() {
+  return (
+    <Suspense fallback={<div className="h-64 rounded-xl bg-neutral-100 animate-pulse" />}>
+      <NewHardwareInner />
+    </Suspense>
   );
 }

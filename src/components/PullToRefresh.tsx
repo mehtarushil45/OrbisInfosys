@@ -1,7 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, Loader2 } from "lucide-react";
 
 const PULL_THRESHOLD = 68;
@@ -10,17 +9,17 @@ const STALE_RETURN_MS = 60_000;
 
 interface PullToRefreshProps {
   disabled?: boolean;
-  onRefreshStateChange?: (refreshing: boolean) => void;
+  refreshing?: boolean;
+  onRefresh: () => Promise<void> | void;
   children: React.ReactNode;
 }
 
 export function PullToRefresh({
   disabled = false,
-  onRefreshStateChange,
+  refreshing = false,
+  onRefresh,
   children,
 }: PullToRefreshProps) {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
   const [pullDistance, setPullDistance] = useState(0);
 
   const startYRef = useRef<number | null>(null);
@@ -28,18 +27,11 @@ export function PullToRefresh({
   const pullingRef = useRef(false);
   const lastHiddenAtRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    onRefreshStateChange?.(isPending);
-  }, [isPending, onRefreshStateChange]);
-
   const triggerRefresh = useCallback(() => {
     if (disabled) return;
-    startTransition(() => {
-      router.refresh();
-    });
-  }, [disabled, router]);
+    void onRefresh();
+  }, [disabled, onRefresh]);
 
-  // Quietly refresh when returning from camera/WhatsApp after > 60 seconds
   useEffect(() => {
     if (disabled) return;
     const handleVisibility = () => {
@@ -58,27 +50,23 @@ export function PullToRefresh({
     return () => document.removeEventListener("visibilitychange", handleVisibility);
   }, [disabled, triggerRefresh]);
 
-  function isAtPageTop(): boolean {
-    return window.scrollY <= 2;
-  }
-
   function hasOpenModal(): boolean {
     return Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'));
   }
 
   function handleTouchStart(e: React.TouchEvent) {
-    if (disabled || isPending || hasOpenModal()) return;
-    if (!isAtPageTop() || e.touches.length !== 1) return;
+    if (disabled || refreshing || hasOpenModal()) return;
+    if (window.scrollY > 2 || e.touches.length !== 1) return;
     startYRef.current = e.touches[0].clientY;
     startXRef.current = e.touches[0].clientX;
     pullingRef.current = false;
   }
 
   function handleTouchMove(e: React.TouchEvent) {
-    if (disabled || isPending || startYRef.current === null || startXRef.current === null) {
+    if (disabled || refreshing || startYRef.current === null || startXRef.current === null) {
       return;
     }
-    if (!isAtPageTop() || hasOpenModal()) {
+    if (window.scrollY > 2 || hasOpenModal()) {
       startYRef.current = null;
       setPullDistance(0);
       return;
@@ -87,7 +75,6 @@ export function PullToRefresh({
     const deltaY = e.touches[0].clientY - startYRef.current;
     const deltaX = Math.abs(e.touches[0].clientX - startXRef.current);
 
-    // Ignore horizontal swipes (e.g., carousels or back-swipe gestures)
     if (!pullingRef.current && deltaX > Math.abs(deltaY)) {
       startYRef.current = null;
       return;
@@ -95,8 +82,7 @@ export function PullToRefresh({
 
     if (deltaY > 10) {
       pullingRef.current = true;
-      const damped = Math.min(MAX_PULL, (deltaY - 10) * 0.45);
-      setPullDistance(damped);
+      setPullDistance(Math.min(MAX_PULL, (deltaY - 10) * 0.45));
     } else if (deltaY < 0) {
       pullingRef.current = false;
       setPullDistance(0);
@@ -113,7 +99,7 @@ export function PullToRefresh({
     setPullDistance(0);
   }
 
-  const indicatorHeight = isPending ? 44 : pullDistance;
+  const indicatorHeight = refreshing && pullDistance === 0 ? 0 : refreshing ? 40 : pullDistance;
   const readyToRelease = pullDistance >= PULL_THRESHOLD;
 
   return (
@@ -123,7 +109,6 @@ export function PullToRefresh({
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchEnd}
     >
-      {/* Pull-to-refresh visual bar (mobile only) */}
       <div
         aria-hidden="true"
         style={{
@@ -132,11 +117,8 @@ export function PullToRefresh({
         }}
         className="pointer-events-none flex items-center justify-center overflow-hidden text-xs font-medium text-neutral-600 transition-[height,opacity] duration-150 ease-out md:hidden print:hidden"
       >
-        {isPending ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-1 text-neutral-900 shadow-xs">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            Refreshing...
-          </span>
+        {refreshing ? (
+          <Loader2 className="h-4 w-4 animate-spin text-neutral-900" />
         ) : indicatorHeight > 12 ? (
           <span className="inline-flex items-center gap-1.5">
             <ArrowDown

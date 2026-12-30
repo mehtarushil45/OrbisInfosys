@@ -1,8 +1,8 @@
 "use client";
 
-import Link, { useLinkStatus } from "next/link";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Building2,
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
 import { PullToRefresh } from "./PullToRefresh";
+import { usePortal } from "@/lib/portal-store";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { useToast } from "./Toast";
@@ -24,14 +25,9 @@ import { useToast } from "./Toast";
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", shortLabel: "Home", icon: Home },
   { href: "/clients", label: "Clients", shortLabel: "Clients", icon: Building2 },
-  { href: "/hardware", label: "All Hardware", shortLabel: "Hardware", icon: HardDrive },
+  { href: "/hardware", label: "Hardware", shortLabel: "Hardware", icon: HardDrive },
   { href: "/settings", label: "Settings", shortLabel: "Settings", icon: Settings },
 ] as const;
-
-interface AppShellProps {
-  userEmail: string;
-  children: React.ReactNode;
-}
 
 function isActivePath(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
@@ -51,23 +47,31 @@ function getMobileHeaderMeta(pathname: string): {
   }
   if (pathname.startsWith("/clients/") && pathname.endsWith("/print")) {
     const id = pathname.split("/")[2];
-    return { title: "Print Summary", backHref: id ? `/clients/${id}` : "/clients", isFormRoute: false };
+    return {
+      title: "Summary",
+      backHref: id ? `/clients/${id}` : "/clients",
+      isFormRoute: false,
+    };
   }
   if (pathname.startsWith("/clients/")) {
-    return { title: "Client Details", backHref: "/clients", isFormRoute: false };
+    return { title: "Client", backHref: "/clients", isFormRoute: false };
   }
   if (pathname === "/hardware") {
-    return { title: "All Hardware", backHref: null, isFormRoute: false };
+    return { title: "Hardware", backHref: null, isFormRoute: false };
   }
   if (pathname === "/hardware/new") {
-    return { title: "Scan / Add Hardware", backHref: "/hardware", isFormRoute: true };
+    return { title: "Add Hardware", backHref: "/hardware", isFormRoute: true };
   }
   if (pathname.startsWith("/hardware/") && pathname.endsWith("/edit")) {
     const id = pathname.split("/")[2];
-    return { title: "Edit Hardware", backHref: id ? `/hardware/${id}` : "/hardware", isFormRoute: true };
+    return {
+      title: "Edit",
+      backHref: id ? `/hardware/${id}` : "/hardware",
+      isFormRoute: true,
+    };
   }
   if (pathname.startsWith("/hardware/")) {
-    return { title: "Hardware Details", backHref: "/hardware", isFormRoute: false };
+    return { title: "Details", backHref: "/hardware", isFormRoute: false };
   }
   if (pathname === "/settings") {
     return { title: "Settings", backHref: null, isFormRoute: false };
@@ -75,32 +79,17 @@ function getMobileHeaderMeta(pathname: string): {
   return { title: "Orbis Infosys", backHref: "/", isFormRoute: false };
 }
 
-function PendingTopBar() {
-  const { pending } = useLinkStatus();
-  if (!pending) return null;
-  return (
-    <span
-      aria-hidden="true"
-      className="fixed inset-x-0 top-0 z-[70] h-0.5 overflow-hidden bg-neutral-200"
-    >
-      <span className="block h-full w-1/2 animate-[pulse_0.7s_ease-in-out_infinite] bg-neutral-950" />
-    </span>
-  );
-}
-
-export function AppShell({ userEmail, children }: AppShellProps) {
+export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { userEmail, refreshing, refresh } = usePortal();
   const { showToast } = useToast();
 
   const [signingOut, setSigningOut] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [pullRefreshing, setPullRefreshing] = useState(false);
-  const [headerRefreshing, startHeaderRefresh] = useTransition();
   const accountRef = useRef<HTMLDivElement>(null);
 
   const mobileMeta = getMobileHeaderMeta(pathname);
-  const isRefreshing = pullRefreshing || headerRefreshing;
 
   useEffect(() => {
     if (!accountOpen) return;
@@ -113,22 +102,19 @@ export function AppShell({ userEmail, children }: AppShellProps) {
     return () => document.removeEventListener("mousedown", handleOutside);
   }, [accountOpen]);
 
-  const handleManualRefresh = useCallback(() => {
+  const handleRefresh = useCallback(async () => {
     if (mobileMeta.isFormRoute) return;
-    startHeaderRefresh(() => {
-      router.refresh();
-    });
-  }, [mobileMeta.isFormRoute, router]);
+    await refresh({ force: true });
+  }, [mobileMeta.isFormRoute, refresh]);
 
   async function handleSignOut() {
     setSigningOut(true);
     try {
       const supabase = createClient();
       await supabase.auth.signOut();
-      router.push("/login");
-      router.refresh();
+      router.replace("/login");
     } catch {
-      showToast("Could not sign out. Please try again.", "error");
+      showToast("Could not sign out. Try again.", "error");
       setSigningOut(false);
     }
   }
@@ -136,12 +122,9 @@ export function AppShell({ userEmail, children }: AppShellProps) {
   return (
     <div className="min-h-dvh bg-[#FAFAFA] text-neutral-950">
       {/* Desktop Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-neutral-200 bg-white md:flex print:hidden">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-neutral-200 bg-white md:flex print:hidden">
         <div className="flex h-16 items-center border-b border-neutral-200 px-5">
-          <Link
-            href="/"
-            className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
-          >
+          <Link href="/" prefetch className="rounded-md focus:outline-none">
             <BrandLogo />
           </Link>
         </div>
@@ -149,11 +132,11 @@ export function AppShell({ userEmail, children }: AppShellProps) {
         <div className="px-4 pt-5 pb-3">
           <Link
             href="/hardware/new"
-            className="relative flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-neutral-950 px-4 text-sm font-semibold text-white transition hover:bg-neutral-800 active:scale-[0.99]"
+            prefetch
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-neutral-950 px-4 text-sm font-semibold text-white transition hover:bg-neutral-800"
           >
             <Plus className="h-4 w-4 shrink-0" />
-            Scan / Add Hardware
-            <PendingTopBar />
+            Add Hardware
           </Link>
         </div>
 
@@ -165,6 +148,7 @@ export function AppShell({ userEmail, children }: AppShellProps) {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition",
                   active
@@ -178,23 +162,18 @@ export function AppShell({ userEmail, children }: AppShellProps) {
                     active ? "text-neutral-950" : "text-neutral-500"
                   )}
                 />
-                <span className="flex-1">{item.label}</span>
-                <PendingDot />
-                <PendingTopBar />
+                <span>{item.label}</span>
               </Link>
             );
           })}
         </nav>
 
         <div className="border-t border-neutral-200 p-4">
-          <div className="mb-3 rounded-lg bg-neutral-50 px-3 py-2">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">
-              Signed in
-            </p>
-            <p className="mt-0.5 truncate text-xs font-medium text-neutral-900" title={userEmail}>
+          {userEmail && (
+            <p className="mb-2.5 truncate px-1 text-xs text-neutral-600" title={userEmail}>
               {userEmail}
             </p>
-          </div>
+          )}
           <button
             type="button"
             onClick={handleSignOut}
@@ -211,7 +190,7 @@ export function AppShell({ userEmail, children }: AppShellProps) {
         </div>
       </aside>
 
-      {/* Mobile Contextual Top Bar (with safe-area-inset-top) */}
+      {/* Mobile Top Bar */}
       <header className="sticky top-0 z-40 border-b border-neutral-200 bg-white pt-[env(safe-area-inset-top)] md:hidden print:hidden">
         <div className="flex h-14 items-center justify-between gap-2 px-2">
           <div className="flex min-w-0 items-center gap-1.5">
@@ -231,31 +210,29 @@ export function AppShell({ userEmail, children }: AppShellProps) {
                 <ArrowLeft className="h-5 w-5" />
               </button>
             ) : (
-              <Link href="/" className="flex items-center pl-2 pr-1">
-                <BrandLogo compact />
+              <Link href="/" prefetch className="flex items-center pl-2 pr-1">
+                <BrandLogo />
               </Link>
             )}
 
-            {mobileMeta.backHref ? (
+            {mobileMeta.backHref && (
               <span className="truncate text-base font-semibold text-neutral-950">
                 {mobileMeta.title}
               </span>
-            ) : pathname !== "/" ? (
-              <span className="sr-only">{mobileMeta.title}</span>
-            ) : null}
+            )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1 pr-1">
+          <div className="flex shrink-0 items-center gap-0.5 pr-1">
             {!mobileMeta.isFormRoute && (
               <button
                 type="button"
-                onClick={handleManualRefresh}
-                disabled={isRefreshing}
-                aria-label="Refresh page"
+                onClick={() => void handleRefresh()}
+                disabled={refreshing}
+                aria-label="Refresh"
                 className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-neutral-700 active:bg-neutral-100 disabled:opacity-60"
               >
                 <RefreshCw
-                  className={cn("h-4 w-4", isRefreshing && "animate-spin text-neutral-950")}
+                  className={cn("h-4 w-4", refreshing && "animate-spin text-neutral-950")}
                 />
               </button>
             )}
@@ -264,7 +241,7 @@ export function AppShell({ userEmail, children }: AppShellProps) {
               <button
                 type="button"
                 onClick={() => setAccountOpen((curr) => !curr)}
-                aria-label="Account menu"
+                aria-label="Account"
                 aria-expanded={accountOpen}
                 className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-neutral-700 active:bg-neutral-100"
               >
@@ -272,18 +249,17 @@ export function AppShell({ userEmail, children }: AppShellProps) {
               </button>
 
               {accountOpen && (
-                <div className="absolute right-0 top-[calc(100%+6px)] z-50 w-60 rounded-xl border border-neutral-200 bg-white p-3 shadow-lg">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">
-                    Signed in
-                  </p>
-                  <p className="mt-0.5 truncate text-xs font-medium text-neutral-950">
-                    {userEmail}
-                  </p>
+                <div className="absolute right-0 top-[calc(100%+6px)] z-50 w-56 rounded-xl border border-neutral-200 bg-white p-3 shadow-lg">
+                  {userEmail && (
+                    <p className="mb-2.5 truncate text-xs font-medium text-neutral-800">
+                      {userEmail}
+                    </p>
+                  )}
                   <button
                     type="button"
                     onClick={handleSignOut}
                     disabled={signingOut}
-                    className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-950 active:bg-neutral-100 disabled:opacity-60"
+                    className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-950 active:bg-neutral-100 disabled:opacity-60"
                   >
                     {signingOut ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -300,10 +276,11 @@ export function AppShell({ userEmail, children }: AppShellProps) {
       </header>
 
       {/* Main Content */}
-      <div className="md:pl-64 print:pl-0">
+      <div className="md:pl-60 print:pl-0">
         <PullToRefresh
           disabled={mobileMeta.isFormRoute}
-          onRefreshStateChange={setPullRefreshing}
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
         >
           <main className="mx-auto w-full max-w-6xl px-4 py-4 pb-[calc(6.75rem+env(safe-area-inset-bottom))] sm:px-6 md:py-8 md:pb-10 lg:px-8 print:max-w-none print:p-0">
             {children}
@@ -314,7 +291,7 @@ export function AppShell({ userEmail, children }: AppShellProps) {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-neutral-200 bg-white/98 pt-1 pb-[calc(0.35rem+env(safe-area-inset-bottom))] backdrop-blur-sm md:hidden print:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-neutral-200 bg-white pt-1 pb-[calc(0.35rem+env(safe-area-inset-bottom))] md:hidden print:hidden"
       >
         <MobileTabLink
           href="/"
@@ -330,14 +307,14 @@ export function AppShell({ userEmail, children }: AppShellProps) {
         />
         <Link
           href="/hardware/new"
-          aria-label="Scan or add hardware"
-          className="relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold text-neutral-950 active:bg-neutral-100"
+          prefetch
+          aria-label="Add hardware"
+          className="flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold text-neutral-950 active:bg-neutral-100"
         >
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-neutral-950 text-white shadow-xs">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-neutral-950 text-white">
             <Plus className="h-4 w-4" />
           </span>
           <span>Add</span>
-          <PendingTopBar />
         </Link>
         <MobileTabLink
           href="/hardware"
@@ -359,37 +336,10 @@ export function AppShell({ userEmail, children }: AppShellProps) {
   );
 }
 
-function PendingDot() {
-  const { pending } = useLinkStatus();
-  if (!pending) return null;
-  return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-neutral-500" />;
-}
-
-function MobileTabIcon({
-  icon: Icon,
-  active,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  active: boolean;
-}) {
-  const { pending } = useLinkStatus();
-  if (pending) {
-    return <Loader2 className="h-[18px] w-[18px] animate-spin text-neutral-950" />;
-  }
-  return (
-    <Icon
-      className={cn(
-        "h-[18px] w-[18px]",
-        active ? "text-neutral-950" : "text-neutral-500"
-      )}
-    />
-  );
-}
-
 function MobileTabLink({
   href,
   label,
-  icon,
+  icon: Icon,
   active,
 }: {
   href: string;
@@ -403,21 +353,20 @@ function MobileTabLink({
       prefetch
       aria-current={active ? "page" : undefined}
       className={cn(
-        "relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] transition active:bg-neutral-100",
+        "flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] transition active:bg-neutral-100",
         active ? "font-semibold text-neutral-950" : "font-medium text-neutral-500"
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
-          "flex h-7 w-11 items-center justify-center rounded-full transition-colors",
+          "flex h-7 w-11 items-center justify-center rounded-full",
           active ? "bg-neutral-100" : "bg-transparent"
         )}
       >
-        <MobileTabIcon icon={icon} active={active} />
+        <Icon className={cn("h-[18px] w-[18px]", active ? "text-neutral-950" : "text-neutral-500")} />
       </span>
       <span className="leading-none">{label}</span>
-      <PendingTopBar />
     </Link>
   );
 }

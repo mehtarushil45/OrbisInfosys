@@ -1,48 +1,33 @@
-import { notFound } from "next/navigation";
+"use client";
+
+import { use, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { PrintActions } from "@/components/PrintActions";
-import { COMPANY_PROFILE, getStatusMeta } from "@/lib/constants";
+import { COMPANY_PROFILE } from "@/lib/constants";
 import { formatDisplayDate, formatInr, getTodayIsoDate } from "@/lib/format";
-import { createClient } from "@/lib/supabase/server";
-import type { Client, HardwareEntry } from "@/lib/types";
+import { usePortal } from "@/lib/portal-store";
 
-export const dynamic = "force-dynamic";
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export default async function PrintClientSummaryPage({
+export default function PrintClientSummaryPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { id } = await params;
-  if (!UUID_REGEX.test(id)) notFound();
+  const { id } = use(params);
+  const { clients, hardware, loading, refresh } = usePortal();
 
-  const supabase = await createClient();
-  const [clientRes, entriesRes] = await Promise.all([
-    supabase.from("clients").select("*").eq("id", id).single(),
-    supabase
-      .from("hardware_entries")
-      .select("*, category:categories(id, name)")
-      .eq("client_id", id)
-      .order("installed_date", { ascending: false })
-      .order("created_at", { ascending: false }),
-  ]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
-  if (clientRes.error || !clientRes.data) notFound();
+  const client = useMemo(
+    () => clients.find((c) => c.id === id) ?? null,
+    [clients, id]
+  );
 
-  const client = clientRes.data as Client;
-  const entries = ((entriesRes.data ?? []) as unknown[]).map((raw) => {
-    const item = raw as HardwareEntry & {
-      category: { id: string; name: string } | { id: string; name: string }[] | null;
-    };
-    return {
-      ...item,
-      category: Array.isArray(item.category)
-        ? item.category[0] ?? null
-        : item.category,
-    };
-  });
+  const entries = useMemo(
+    () => hardware.filter((item) => item.client_id === id),
+    [hardware, id]
+  );
 
   const totalUnits = entries.reduce((sum, e) => sum + (Number(e.quantity) || 0), 0);
   const showAmountColumn = entries.some(
@@ -50,84 +35,58 @@ export default async function PrintClientSummaryPage({
   );
   const totalAmount = entries.reduce((sum, e) => sum + (Number(e.amount_inr) || 0), 0);
 
+  if (loading) {
+    return <div className="h-64 rounded-xl bg-neutral-100 animate-pulse" />;
+  }
+
+  if (!client) {
+    return (
+      <div className="py-12 text-center">
+        <p className="text-sm text-neutral-600">Client not found.</p>
+        <Link href="/clients" className="mt-4 inline-block text-sm font-semibold underline">
+          Back to Clients
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-4xl">
       <PrintActions backHref={`/clients/${client.id}`} />
 
       <div className="rounded-xl border border-neutral-200 bg-white p-6 sm:p-8 print:rounded-none print:border-0 print:p-0">
-        {/* Letterhead */}
-        <header className="flex flex-col justify-between gap-4 border-b-2 border-neutral-950 pb-5 sm:flex-row">
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#DC2626]">
-              {COMPANY_PROFILE.name}
-            </h1>
-            <p className="mt-0.5 text-xs font-medium text-neutral-600">
-              {COMPANY_PROFILE.tagline}
-            </p>
-            <p className="mt-2 text-xs leading-relaxed text-neutral-700">
-              {COMPANY_PROFILE.addressLine1}
-              <br />
-              {COMPANY_PROFILE.addressLine2}
-              <br />
-              {COMPANY_PROFILE.addressLine3}
-            </p>
-          </div>
-          <div className="text-xs leading-relaxed text-neutral-700 sm:text-right">
-            <p className="font-semibold text-neutral-950">Hardware Summary Report</p>
-            <p>Generated: {formatDisplayDate(getTodayIsoDate())}</p>
-            <p className="mt-2">Mobile: {COMPANY_PROFILE.phone}</p>
-            <p>Email: {COMPANY_PROFILE.email}</p>
-            <p>GSTIN: {COMPANY_PROFILE.gstin}</p>
+        <header className="flex flex-col justify-between gap-2 border-b-2 border-neutral-950 pb-4 sm:flex-row sm:items-end">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#DC2626]">
+            {COMPANY_PROFILE.name}
+          </h1>
+          <div className="text-xs text-neutral-700 sm:text-right">
+            <p className="font-semibold text-neutral-950">Hardware Summary</p>
+            <p>{formatDisplayDate(getTodayIsoDate())}</p>
           </div>
         </header>
 
-        {/* Client Info */}
-        <section className="my-5 grid grid-cols-1 gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-xs sm:grid-cols-2 print:bg-white">
+        <section className="my-5 grid grid-cols-1 gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-xs sm:grid-cols-2 print:bg-white">
           <div>
-            <p className="font-semibold uppercase tracking-wide text-neutral-500">
-              Client Company
-            </p>
-            <p className="mt-1 text-base font-bold text-neutral-950">{client.name}</p>
+            <p className="text-base font-bold text-neutral-950">{client.name}</p>
             {client.address && (
               <p className="mt-1 text-neutral-700 whitespace-pre-line">{client.address}</p>
             )}
             {client.city && <p className="text-neutral-700">{client.city}</p>}
           </div>
           <div className="space-y-1 text-neutral-800 sm:text-right">
-            {client.contact_person && (
-              <p>
-                <span className="text-neutral-500">Contact: </span>
-                <span className="font-medium">{client.contact_person}</span>
-              </p>
-            )}
-            {client.phone && (
-              <p>
-                <span className="text-neutral-500">Phone: </span>
-                <span className="font-medium">{client.phone}</span>
-              </p>
-            )}
-            {client.email && (
-              <p>
-                <span className="text-neutral-500">Email: </span>
-                <span className="font-medium">{client.email}</span>
-              </p>
-            )}
-            {client.gstin && (
-              <p>
-                <span className="text-neutral-500">GSTIN: </span>
-                <span className="font-mono font-medium">{client.gstin}</span>
-              </p>
-            )}
+            {client.contact_person && <p>{client.contact_person}</p>}
+            {client.phone && <p>{client.phone}</p>}
+            {client.email && <p>{client.email}</p>}
+            {client.gstin && <p className="font-mono">GSTIN: {client.gstin}</p>}
             <p className="pt-1 font-semibold text-neutral-950">
-              {entries.length} {entries.length === 1 ? "record" : "records"} · {totalUnits} total units
+              {entries.length} items · {totalUnits} units
             </p>
           </div>
         </section>
 
-        {/* Table */}
         {entries.length === 0 ? (
           <p className="py-8 text-center text-sm text-neutral-500">
-            No hardware records logged for this client yet.
+            No hardware recorded.
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -135,12 +94,11 @@ export default async function PrintClientSummaryPage({
               <thead>
                 <tr className="border-y border-neutral-950 bg-neutral-100 text-neutral-950 print:bg-white">
                   <th className="px-2.5 py-2 font-semibold">Date</th>
-                  <th className="px-2.5 py-2 font-semibold">Item / Description</th>
+                  <th className="px-2.5 py-2 font-semibold">Item</th>
                   <th className="px-2.5 py-2 font-semibold">Category</th>
                   <th className="px-2.5 py-2 text-center font-semibold">Qty</th>
                   <th className="px-2.5 py-2 font-semibold">Serial #</th>
                   <th className="px-2.5 py-2 font-semibold">Warranty</th>
-                  <th className="px-2.5 py-2 font-semibold">Status</th>
                   {showAmountColumn && (
                     <th className="px-2.5 py-2 text-right font-semibold">Amount</th>
                   )}
@@ -173,9 +131,6 @@ export default async function PrintClientSummaryPage({
                     <td className="px-2.5 py-2.5 whitespace-nowrap">
                       {formatDisplayDate(item.warranty_expiry)}
                     </td>
-                    <td className="px-2.5 py-2.5 whitespace-nowrap">
-                      {getStatusMeta(item.status).shortLabel}
-                    </td>
                     {showAmountColumn && (
                       <td className="px-2.5 py-2.5 text-right whitespace-nowrap">
                         {formatInr(item.amount_inr)}
@@ -187,8 +142,8 @@ export default async function PrintClientSummaryPage({
               {showAmountColumn && (
                 <tfoot>
                   <tr className="border-t-2 border-neutral-950 font-semibold text-neutral-950">
-                    <td colSpan={7} className="px-2.5 py-2.5 text-right">
-                      Total Recorded Amount
+                    <td colSpan={6} className="px-2.5 py-2.5 text-right">
+                      Total
                     </td>
                     <td className="px-2.5 py-2.5 text-right whitespace-nowrap">
                       {formatInr(totalAmount)}
@@ -199,10 +154,6 @@ export default async function PrintClientSummaryPage({
             </table>
           </div>
         )}
-
-        <footer className="mt-8 border-t border-neutral-200 pt-3 text-[11px] text-neutral-500">
-          Internal record generated by {COMPANY_PROFILE.name} — {COMPANY_PROFILE.portalTitle}.
-        </footer>
       </div>
     </div>
   );

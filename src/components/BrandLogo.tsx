@@ -1,11 +1,10 @@
 import { cn } from "@/lib/utils";
 
 interface BrandLogoProps {
-  compact?: boolean;
   className?: string;
 }
 
-export function BrandLogo({ compact = false, className }: BrandLogoProps) {
+export function BrandLogo({ className }: BrandLogoProps) {
   return (
     <div className={cn("inline-flex items-center gap-2.5 select-none shrink-0", className)}>
       <span
@@ -17,16 +16,9 @@ export function BrandLogo({ compact = false, className }: BrandLogoProps) {
           <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
         </svg>
       </span>
-      <div className="min-w-0 leading-none">
-        <span className="block text-[15px] font-extrabold tracking-tight text-[#DC2626] whitespace-nowrap">
-          ORBIS INFOSYS
-        </span>
-        {!compact && (
-          <span className="mt-1 block text-[11px] font-medium text-neutral-500 whitespace-nowrap">
-            Internal Hardware Tracker
-          </span>
-        )}
-      </div>
+      <span className="text-[15px] font-extrabold tracking-tight text-[#DC2626] whitespace-nowrap">
+        ORBIS INFOSYS
+      </span>
     </div>
   );
 }

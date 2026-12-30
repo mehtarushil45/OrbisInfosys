@@ -21,11 +21,7 @@ import {
   type DecodedBarcode,
   type OcrExtractedFields,
 } from "@/lib/ocr-parser";
-import {
-  getPaddleModelLabel,
-  runPaddleOcr,
-  type PaddleModelTier,
-} from "@/lib/paddle-ocr-client";
+import { runPaddleOcr, type PaddleModelTier } from "@/lib/paddle-ocr-client";
 import type { Category } from "@/lib/types";
 import { getReadableError } from "@/lib/utils";
 import { validateUploadFile } from "@/lib/validators";
@@ -136,9 +132,13 @@ export function OcrScannerCard({
       // Layer 1: Exact barcode/QR decoding (instant, 100% checksum accuracy)
       const barcodes = await decodeBarcodesFromFile(file);
 
-      // Layer 2: PaddleOCR PP-OCRv6 running locally in the browser
+      // Run text OCR locally in browser
       const ocrOutput = await runPaddleOcr(file, tier, (msg) =>
-        setStatusMessage(msg)
+        setStatusMessage(
+          msg
+            .replace(/PP-OCRv6.*?\)/i, "scanner")
+            .replace(/PaddleOCR/gi, "text")
+        )
       );
 
       const parsed = parseHardwareScanResult(
@@ -177,7 +177,7 @@ export function OcrScannerCard({
       setShowRawText(parsed.detectedFieldCount === 0 && Boolean(parsed.rawText));
     } catch (err) {
       setScanError(
-        `Could not scan this photo: ${getReadableError(err)}. Check your internet connection for first-time PaddleOCR model loading and try again.`
+        `Could not scan photo: ${getReadableError(err)}`
       );
     } finally {
       setScanning(false);
@@ -249,10 +249,10 @@ export function OcrScannerCard({
             </span>
             <div>
               <h2 className="text-base font-semibold text-neutral-950">
-                Smart Scan (Barcode + PaddleOCR)
+                Scan Label or Bill
               </h2>
-              <p className="mt-0.5 text-xs leading-relaxed text-neutral-600">
-                Scan a CCTV box sticker, serial label, or bill to auto-fill details. Runs 100% privately on your phone — zero cost.
+              <p className="mt-0.5 text-xs text-neutral-500">
+                Auto-fills details from a photo or barcode.
               </p>
             </div>
           </div>
@@ -321,7 +321,7 @@ export function OcrScannerCard({
               className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-neutral-50 px-3 text-sm font-medium text-neutral-900 transition hover:bg-neutral-100 active:scale-[0.99]"
             >
               <QrCode className="h-4 w-4 shrink-0" />
-              <span>Live Barcode / QR Scanner (Exact Serials)</span>
+              <span>Scan Barcode / QR</span>
             </button>
           </div>
         )}
@@ -334,7 +334,7 @@ export function OcrScannerCard({
               <span>{statusMessage || "Scanning photo..."}</span>
             </div>
             <p className="mt-1.5 text-xs text-neutral-500">
-              Keep this tab open. First scan caches PaddleOCR (~6 MB) in your phone browser so future scans are much faster.
+              Please wait a few seconds.
             </p>
           </div>
         )}
@@ -359,8 +359,7 @@ export function OcrScannerCard({
                 </span>
               )}
               <span className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-0.5 font-medium text-neutral-700">
-                {getPaddleModelLabel(modelTierUsed).split(" (")[0]}
-                {averageScore > 0 ? ` · ${Math.round(averageScore * 100)}% conf.` : ""}
+                {averageScore > 0 ? `${Math.round(averageScore * 100)}% match` : "Scanned"}
               </span>
             </div>
 
@@ -371,7 +370,7 @@ export function OcrScannerCard({
             ) : (
               <div className="space-y-2.5">
                 <p className="text-xs font-medium text-neutral-600">
-                  Review and verify before applying (check 0 vs O and 1 vs I on serials):
+                  Check the extracted details before applying:
                 </p>
 
                 <ScanFieldRow
@@ -424,11 +423,7 @@ export function OcrScannerCard({
                   onToggle={(val) =>
                     setSelected((s) => ({ ...s, serialNumbers: val }))
                   }
-                  label={
-                    extracted.barcodes.length > 0
-                      ? "Serial Number(s) — Barcode Exact"
-                      : "Serial Number(s)"
-                  }
+                  label="Serial Numbers"
                   value={draft.serialNumbers}
                   mono
                   multiline
@@ -551,7 +546,7 @@ export function OcrScannerCard({
                 className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-3 text-xs font-medium text-neutral-800 transition hover:bg-neutral-100"
               >
                 <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                Not accurate enough? Retry with High-Accuracy Model (~31 MB)
+                Retry with higher accuracy
               </button>
             )}
 

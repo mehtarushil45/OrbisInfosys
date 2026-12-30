@@ -85,7 +85,6 @@ function LiveBarcodeModalInner({
 
   const [scanned, setScanned] = useState<DecodedBarcode[]>([]);
   const [status, setStatus] = useState<"starting" | "ready" | "error">("starting");
-  const [engineLabel, setEngineLabel] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
@@ -221,9 +220,6 @@ function LiveBarcodeModalInner({
       try {
         scanner = await createHybridBarcodeScanner();
         if (cancelled) return;
-        setEngineLabel(
-          scanner.engine === "native" ? "Native + ZXing WASM" : "ZXing-C++ WASM"
-        );
       } catch {
         if (cancelled) return;
         setStatus("error");
@@ -513,13 +509,8 @@ function LiveBarcodeModalInner({
           </button>
           <div className="min-w-0">
             <span className="block truncate text-sm font-semibold leading-tight">
-              Barcode / QR Scanner
+              Scan Barcode / QR
             </span>
-            {engineLabel && (
-              <span className="block truncate text-[10px] text-white/60 leading-tight">
-                {engineLabel}
-              </span>
-            )}
           </div>
         </div>
 
