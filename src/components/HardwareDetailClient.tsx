@@ -11,7 +11,7 @@ import {
   Files,
   Loader2,
   Pencil,
-  QrCode,
+  ScanText,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -28,11 +28,10 @@ import type { HardwareAttachment, HardwareEntry } from "@/lib/types";
 import { getReadableError } from "@/lib/utils";
 import { AttachmentGallery } from "./AttachmentGallery";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { LiveBarcodeModal } from "./LiveBarcodeModal";
 import { PageHeader } from "./PageHeader";
+import { SerialScannerModal } from "./SerialScannerModal";
 import { useToast } from "./Toast";
 import { WarrantyBadge } from "./WarrantyBadge";
-import type { DecodedBarcode } from "@/lib/ocr-parser";
 
 interface HardwareDetailClientProps {
   entry: HardwareEntry;
@@ -64,8 +63,8 @@ export function HardwareDetailClient({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  async function handleScannedSerials(barcodes: DecodedBarcode[]) {
-    if (barcodes.length === 0) return;
+  async function handleScannedSerials(incomingSerials: string[]) {
+    if (incomingSerials.length === 0) return;
 
     const existing = (entry.serial_numbers ?? "")
       .split(/\r?\n/)
@@ -74,8 +73,8 @@ export function HardwareDetailClient({
     const seen = new Set(existing.map((s) => s.toUpperCase()));
     let added = 0;
 
-    for (const bc of barcodes) {
-      const value = bc.value.trim();
+    for (const raw of incomingSerials) {
+      const value = raw.trim();
       if (!value) continue;
       const key = value.toUpperCase();
       if (seen.has(key)) continue;
@@ -314,7 +313,7 @@ export function HardwareDetailClient({
                 {savingSerials ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <QrCode className="h-3.5 w-3.5" />
+                  <ScanText className="h-3.5 w-3.5" />
                 )}
                 {savingSerials ? "Saving..." : "Scan Serial"}
               </button>
@@ -434,13 +433,13 @@ export function HardwareDetailClient({
         onClose={() => setDeleteOpen(false)}
       />
 
-      <LiveBarcodeModal
+      <SerialScannerModal
         open={scanOpen}
         onClose={() => setScanOpen(false)}
-        onDone={(barcodes) => {
+        onSaveSerials={(serials) => {
           setScanOpen(false);
-          if (barcodes.length > 0) {
-            void handleScannedSerials(barcodes);
+          if (serials.length > 0) {
+            void handleScannedSerials(serials);
           }
         }}
       />

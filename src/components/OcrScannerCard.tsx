@@ -9,23 +9,19 @@ import {
   Copy,
   ImagePlus,
   Loader2,
-  QrCode,
   RotateCcw,
   ScanText,
   Sparkles,
   X,
 } from "lucide-react";
-import { decodeBarcodesFromFile } from "@/lib/barcode-client";
 import {
   parseHardwareScanResult,
-  type DecodedBarcode,
   type OcrExtractedFields,
 } from "@/lib/ocr-parser";
 import { runPaddleOcr, type PaddleModelTier } from "@/lib/paddle-ocr-client";
 import type { Category } from "@/lib/types";
 import { getReadableError } from "@/lib/utils";
 import { validateUploadFile } from "@/lib/validators";
-import { LiveBarcodeModal } from "./LiveBarcodeModal";
 import { useToast } from "./Toast";
 
 export interface AppliedScanValues {
@@ -45,7 +41,6 @@ export interface AppliedScanValues {
 interface OcrScannerCardProps {
   categories: Category[];
   onApply: (values: AppliedScanValues) => void;
-  onApplyBarcodesOnly: (barcodes: DecodedBarcode[]) => void;
 }
 
 type FieldKey =
@@ -76,13 +71,11 @@ interface DraftFields {
 export function OcrScannerCard({
   categories,
   onApply,
-  onApplyBarcodesOnly,
 }: OcrScannerCardProps) {
   const { showToast } = useToast();
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
-  const [liveModalOpen, setLiveModalOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [lastFile, setLastFile] = useState<File | null>(null);
@@ -126,13 +119,9 @@ export function OcrScannerCard({
     setScanning(true);
     setLastFile(file);
     setModelTierUsed(tier);
-    setStatusMessage("Scanning barcodes & QR codes...");
+    setStatusMessage("Reading photo...");
 
     try {
-      // Layer 1: Exact barcode/QR decoding (instant, 100% checksum accuracy)
-      const barcodes = await decodeBarcodesFromFile(file);
-
-      // Run text OCR locally in browser
       const ocrOutput = await runPaddleOcr(file, tier, (msg) =>
         setStatusMessage(
           msg
@@ -141,11 +130,7 @@ export function OcrScannerCard({
         )
       );
 
-      const parsed = parseHardwareScanResult(
-        ocrOutput.text,
-        categories,
-        barcodes
-      );
+      const parsed = parseHardwareScanResult(ocrOutput.text, categories);
 
       setAverageScore(ocrOutput.averageScore);
       setExtracted(parsed);
@@ -252,7 +237,7 @@ export function OcrScannerCard({
                 Scan Label or Bill
               </h2>
               <p className="mt-0.5 text-xs text-neutral-500">
-                Auto-fills details from a photo or barcode.
+                Auto-fills details and serial number from a photo.
               </p>
             </div>
           </div>
@@ -295,33 +280,22 @@ export function OcrScannerCard({
 
         {/* Idle / Action Buttons (Mobile-First Big Tap Targets) */}
         {!scanning && !extracted && (
-          <div className="mt-4 space-y-2.5">
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => cameraInputRef.current?.click()}
-                className="flex h-12 items-center justify-center gap-2 rounded-xl bg-neutral-950 px-3 text-sm font-semibold text-white transition hover:bg-neutral-800 active:scale-[0.99]"
-              >
-                <Camera className="h-4 w-4 shrink-0" />
-                <span>Take Photo</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => galleryInputRef.current?.click()}
-                className="flex h-12 items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 text-sm font-semibold text-neutral-900 transition hover:bg-neutral-50 active:scale-[0.99]"
-              >
-                <ImagePlus className="h-4 w-4 shrink-0" />
-                <span>Pick Photo</span>
-              </button>
-            </div>
-
+          <div className="mt-4 grid grid-cols-2 gap-2.5">
             <button
               type="button"
-              onClick={() => setLiveModalOpen(true)}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-neutral-50 px-3 text-sm font-medium text-neutral-900 transition hover:bg-neutral-100 active:scale-[0.99]"
+              onClick={() => cameraInputRef.current?.click()}
+              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-neutral-950 px-3 text-sm font-semibold text-white transition hover:bg-neutral-800 active:scale-[0.99]"
             >
-              <QrCode className="h-4 w-4 shrink-0" />
-              <span>Scan Barcode / QR</span>
+              <Camera className="h-4 w-4 shrink-0" />
+              <span>Take Photo</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => galleryInputRef.current?.click()}
+              className="flex h-12 items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 text-sm font-semibold text-neutral-900 transition hover:bg-neutral-50 active:scale-[0.99]"
+            >
+              <ImagePlus className="h-4 w-4 shrink-0" />
+              <span>Pick Photo</span>
             </button>
           </div>
         )}
@@ -349,15 +323,8 @@ export function OcrScannerCard({
         {/* Review & Apply State */}
         {extracted && draft && !scanning && (
           <div className="mt-4 space-y-4 border-t border-neutral-200 pt-4">
-            {/* Status Chips */}
+            {/* Status Chip */}
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              {extracted.barcodes.length > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-800">
-                  <Check className="h-3.5 w-3.5" />
-                  {extracted.barcodes.length}{" "}
-                  {extracted.barcodes.length === 1 ? "exact barcode" : "exact barcodes"}
-                </span>
-              )}
               <span className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-0.5 font-medium text-neutral-700">
                 {averageScore > 0 ? `${Math.round(averageScore * 100)}% match` : "Scanned"}
               </span>
@@ -615,17 +582,6 @@ export function OcrScannerCard({
           </div>
         )}
       </section>
-
-      <LiveBarcodeModal
-        open={liveModalOpen}
-        onClose={() => setLiveModalOpen(false)}
-        onDone={(barcodes) => {
-          setLiveModalOpen(false);
-          if (barcodes.length > 0) {
-            onApplyBarcodesOnly(barcodes);
-          }
-        }}
-      />
     </>
   );
 }

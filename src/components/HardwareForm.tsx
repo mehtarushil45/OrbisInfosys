@@ -7,7 +7,7 @@ import {
   FileText,
   Loader2,
   Plus,
-  QrCode,
+  ScanText,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -23,10 +23,9 @@ import {
   validateUploadFile,
 } from "@/lib/validators";
 import { ClientFormModal } from "./ClientFormModal";
-import { LiveBarcodeModal } from "./LiveBarcodeModal";
 import { OcrScannerCard, type AppliedScanValues } from "./OcrScannerCard";
+import { SerialScannerModal } from "./SerialScannerModal";
 import { useToast } from "./Toast";
-import { parseHardwareScanResult, type DecodedBarcode } from "@/lib/ocr-parser";
 
 interface QueuedFile {
   id: string;
@@ -98,7 +97,7 @@ export function HardwareForm({
       ? String(initialEntry.amount_inr)
       : ""
   );
-  const [notes, setNotes] = useState(initialEntry?.notes ?? "");
+  const [notes] = useState(initialEntry?.notes ?? "");
 
   const [queuedFiles, setQueuedFiles] = useState<QueuedFile[]>([]);
   const [dragActive, setDragActive] = useState(false);
@@ -285,11 +284,8 @@ export function HardwareForm({
     showToast("Scanned details filled into the form. Review and save!");
   }
 
-  function handleApplyLiveBarcodes(barcodes: DecodedBarcode[]) {
-    const parsed = parseHardwareScanResult("", categories, barcodes);
-    const incomingSerials = parsed.serialNumbers
-      ? parsed.serialNumbers.split(/\r?\n/).filter(Boolean)
-      : barcodes.map((b) => b.value);
+  function handleAppendSerials(incomingSerials: string[]) {
+    if (incomingSerials.length === 0) return;
 
     setSerialNumbers((current) => {
       const existing = current
@@ -298,30 +294,24 @@ export function HardwareForm({
         .filter(Boolean);
       const seen = new Set(existing.map((s) => s.toUpperCase()));
       for (const s of incomingSerials) {
-        if (!seen.has(s.toUpperCase())) {
-          existing.push(s);
-          seen.add(s.toUpperCase());
+        const cleaned = s.trim();
+        if (!cleaned) continue;
+        if (!seen.has(cleaned.toUpperCase())) {
+          existing.push(cleaned);
+          seen.add(cleaned.toUpperCase());
         }
       }
       return existing.join("\n");
     });
 
-    if (parsed.model && !model) setModel(parsed.model);
-    if (parsed.brand && !brand) setBrand(parsed.brand);
-    if (parsed.title && !title) setTitle(parsed.title);
-    if (parsed.suggestedCategoryId && !categoryId) {
-      setCategoryId(parsed.suggestedCategoryId);
-    }
-
-    // If user scanned multiple hardware boxes and qty is still 1, offer smart match
-    if (barcodes.length > 1 && quantity === "1") {
-      setQuantity(String(barcodes.length));
+    if (incomingSerials.length > 1 && quantity === "1") {
+      setQuantity(String(incomingSerials.length));
     }
 
     showToast(
-      `Added ${incomingSerials.length} exact barcode ${
-        incomingSerials.length === 1 ? "serial" : "serials"
-      }!`
+      `Added ${incomingSerials.length} serial ${
+        incomingSerials.length === 1 ? "number" : "numbers"
+      }.`
     );
   }
 
@@ -333,7 +323,6 @@ export function HardwareForm({
         <OcrScannerCard
           categories={categories}
           onApply={handleApplyScan}
-          onApplyBarcodesOnly={handleApplyLiveBarcodes}
         />
 
       <form onSubmit={handleSubmit} className="space-y-6">
@@ -494,7 +483,7 @@ export function HardwareForm({
                   onClick={() => setSerialScanOpen(true)}
                   className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-neutral-950 px-3 text-xs font-semibold text-white transition hover:bg-neutral-800"
                 >
-                  <QrCode className="h-3.5 w-3.5" />
+                  <ScanText className="h-3.5 w-3.5" />
                   Scan Serial
                 </button>
               </div>
@@ -583,62 +572,7 @@ export function HardwareForm({
           </div>
         </section>
 
-        {/* Section 3: Optional Billing & Notes */}
-        <section className="rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
-          <h2 className="mb-4 text-base font-semibold text-neutral-950">
-            Billing Reference &amp; Notes <span className="text-sm font-normal text-neutral-500">(Optional)</span>
-          </h2>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="hw-invoice" className="mb-1.5 block text-sm font-medium text-neutral-900">
-                Invoice / Challan Number
-              </label>
-              <input
-                id="hw-invoice"
-                type="text"
-                value={invoiceNumber}
-                onChange={(e) => setInvoiceNumber(e.target.value)}
-                placeholder="Optional"
-                className="h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 text-base text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 sm:h-10 sm:text-sm"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="hw-amount" className="mb-1.5 block text-sm font-medium text-neutral-900">
-                Amount (₹)
-              </label>
-              <input
-                id="hw-amount"
-                type="text"
-                inputMode="decimal"
-                value={amountInr}
-                onChange={(e) => setAmountInr(e.target.value)}
-                placeholder="Optional, e.g., 18500"
-                className="h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 text-base text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 sm:h-10 sm:text-sm"
-              />
-              {errors.amount_inr && (
-                <p className="mt-1 text-xs text-[#DC2626]">{errors.amount_inr}</p>
-              )}
-            </div>
-
-            <div className="sm:col-span-2">
-              <label htmlFor="hw-notes" className="mb-1.5 block text-sm font-medium text-neutral-900">
-                Installation Notes / Location
-              </label>
-              <textarea
-                id="hw-notes"
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Location or short note"
-                className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-base text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 sm:py-2 sm:text-sm"
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* Section 4: Photos & PDF Uploads */}
+        {/* Section 3: Photos & PDF Uploads */}
         <section className="rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
           <h2 className="mb-1 text-base font-semibold text-neutral-950">
             {mode === "edit" ? "Add More Photos / Documents" : "Photos & Documents"}{" "}
@@ -796,13 +730,13 @@ export function HardwareForm({
         }}
       />
 
-      <LiveBarcodeModal
+      <SerialScannerModal
         open={serialScanOpen}
         onClose={() => setSerialScanOpen(false)}
-        onDone={(barcodes) => {
+        onSaveSerials={(serials) => {
           setSerialScanOpen(false);
-          if (barcodes.length > 0) {
-            handleApplyLiveBarcodes(barcodes);
+          if (serials.length > 0) {
+            handleAppendSerials(serials);
           }
         }}
       />

@@ -458,27 +458,110 @@ function detectModel(text: string, barcodeModel: string | null): string | null {
   return null;
 }
 
-function detectSerialsFromText(text: string): string[] {
-  const found: string[] = [];
-  const patterns = [
-    /\b(?:s\/?n|serial(?:\s*(?:no|number|#)\.?)?|sr\.?\s*no\.?|service\s*tag|s\/t|imei\s*1?|device\s*id|did)\s*[:#=\-]?\s*([A-Za-z0-9][A-Za-z0-9\-_:.]{4,38})/gi,
-    /\b(MAC(?:\s*Addr(?:ess)?)?)\s*[:#=\-]?\s*([0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5})\b/gi,
-  ];
+export interface SerialCandidate {
+  value: string;
+  labeled: boolean;
+}
 
-  for (const line of text.split(/\r?\n/)) {
-    for (const pattern of patterns) {
-      pattern.lastIndex = 0;
-      let match: RegExpExecArray | null;
-      while ((match = pattern.exec(line)) !== null) {
-        const value = cleanToken(match[2] ?? match[1] ?? "");
-        if (value && (isLikelySerial(value) || /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(value))) {
-          found.push(value);
-        }
+const SPEC_TOKEN_REGEX =
+  /^(?:\d+(?:\.\d+)?(?:v|a|w|hz|khz|mhz|ghz|mbps|gbps|mp|mm|cm|db|dbi|k|mah|va|kva|gb|tb|mb)|(?:1080|720|480|2160)p|ip\d{2}|802\.11[a-z/]*|cat[5678][ea]?|rj45|usb\d?|hdmi\d?|dc\d+v|ac\d+v|poe\+?|h\.?26[45]\+?)$/i;
+
+const SERIAL_LABEL_ONLY_REGEX =
+  /^(?:s\s*[/\\|.]?\s*n\.?|serial(?:\s*(?:no|number|#)\.?)?|sr\.?\s*no\.?|service\s*tag|s\s*[/\\|]\s*t|imei\s*1?|device\s*id|did|mac(?:\s*addr(?:ess)?)?)\s*[:#=\-]?$/i;
+
+const SERIAL_LINE_REGEX =
+  /\b(?:s\s*[/\\|.]?\s*n\.?|serial(?:\s*(?:no|number|#)\.?)?|sr\.?\s*no\.?|service\s*tag|s\s*[/\\|]\s*t|imei\s*1?|device\s*id|did)\s*[:#=\-]?\s*([A-Za-z0-9][A-Za-z0-9\-_:.]{3,38})/gi;
+
+const MAC_LINE_REGEX =
+  /\b(?:MAC(?:\s*Addr(?:ess)?)?)\s*[:#=\-]?\s*([0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5})\b/gi;
+
+function isUsefulUnlabeledSerial(token: string): boolean {
+  const cleaned = cleanToken(token);
+  if (cleaned.length < 5 || cleaned.length > 36) return false;
+  if (!isLikelySerial(cleaned)) return false;
+  if (SPEC_TOKEN_REGEX.test(cleaned)) return false;
+  // Exclude common Indian GST/invoice prefixes if they appear standalone? Keep alphanumeric codes!
+  return true;
+}
+
+export function extractSerialCandidatesFromOcr(rawText: string): SerialCandidate[] {
+  const candidates: SerialCandidate[] = [];
+  const seen = new Set<string>();
+
+  const pushCandidate = (rawValue: string, labeled: boolean) => {
+    const cleaned = cleanToken(rawValue);
+    if (!cleaned) return;
+    const isMac = /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(cleaned);
+    if (!isMac && !isLikelySerial(cleaned)) return;
+    if (!isMac && SPEC_TOKEN_REGEX.test(cleaned)) return;
+
+    const key = cleaned.toUpperCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    candidates.push({ value: cleaned, labeled });
+  };
+
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  // Pass 1: Explicitly labeled serial numbers (including split-line "S/N:" + next line value)
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+
+    if (SERIAL_LABEL_ONLY_REGEX.test(line) && i + 1 < lines.length) {
+      const nextToken = lines[i + 1].split(/\s+/)[0] ?? "";
+      pushCandidate(nextToken, true);
+      continue;
+    }
+
+    SERIAL_LINE_REGEX.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = SERIAL_LINE_REGEX.exec(line)) !== null) {
+      if (match[1]) pushCandidate(match[1], true);
+    }
+
+    MAC_LINE_REGEX.lastIndex = 0;
+    while ((match = MAC_LINE_REGEX.exec(line)) !== null) {
+      if (match[1]) pushCandidate(match[1], true);
+    }
+  }
+
+  // Pass 2: Unlabeled serial-like tokens (e.g., user cropped straight onto the printed code)
+  const unlabeledTokens: string[] = [];
+  for (const line of lines) {
+    if (/(phone|tel|mob|email|www\.|https?:|gstin|date|total|amount|rs\.?|inr|₹)/i.test(line)) {
+      continue;
+    }
+    const tokens = line.split(/[\s,;()]+/);
+    for (const token of tokens) {
+      const cleaned = cleanToken(token);
+      if (isUsefulUnlabeledSerial(cleaned)) {
+        unlabeledTokens.push(cleaned);
       }
     }
   }
 
-  return found;
+  // Rank mixed letter+digit codes above pure numeric codes
+  unlabeledTokens.sort((a, b) => {
+    const aMixed = /[A-Za-z]/.test(a) && /\d/.test(a) ? 1 : 0;
+    const bMixed = /[A-Za-z]/.test(b) && /\d/.test(b) ? 1 : 0;
+    if (aMixed !== bMixed) return bMixed - aMixed;
+    return b.length - a.length;
+  });
+
+  for (const token of unlabeledTokens) {
+    pushCandidate(token, false);
+  }
+
+  return candidates.slice(0, 10);
+}
+
+function detectSerialsFromText(text: string): string[] {
+  return extractSerialCandidatesFromOcr(text)
+    .filter((c) => c.labeled)
+    .map((c) => c.value);
 }
 
 function normalizeDateCandidate(raw: string): string | null {

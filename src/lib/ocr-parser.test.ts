@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseHardwareScanResult } from "./ocr-parser";
+import { extractSerialCandidatesFromOcr, parseHardwareScanResult } from "./ocr-parser";
 import type { Category } from "./types";
 
 const MOCK_CATEGORIES: Category[] = [
@@ -97,5 +97,27 @@ describe("parseHardwareScanResult", () => {
   it("rejects impossible dates like 32/13/2026", () => {
     const result = parseHardwareScanResult("Invoice Date: 32/13/2026", MOCK_CATEGORIES);
     expect(result.installedDate).toBeNull();
+  });
+});
+
+describe("extractSerialCandidatesFromOcr", () => {
+  it("extracts labeled and split-line serial numbers first", () => {
+    const text = `
+      S/N:
+      G987654321
+      Service Tag: 7H9K2X3
+      Power: 12V 2A 50Hz 1080P 2MP
+    `;
+    const candidates = extractSerialCandidatesFromOcr(text);
+    const labeled = candidates.filter((c) => c.labeled).map((c) => c.value);
+
+    expect(labeled).toContain("G987654321");
+    expect(labeled).toContain("7H9K2X3");
+    expect(candidates.some((c) => /^(12V|50Hz|1080P|2MP)$/i.test(c.value))).toBe(false);
+  });
+
+  it("extracts bare unlabeled serial text from a cropped photo", () => {
+    const candidates = extractSerialCandidatesFromOcr("DS2026ABC8891");
+    expect(candidates).toEqual([{ value: "DS2026ABC8891", labeled: false }]);
   });
 });
