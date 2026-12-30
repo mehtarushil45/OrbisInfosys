@@ -24,6 +24,18 @@ body {
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior-y: contain;
+}
+
+/* Crisp instant touch response on Android & iOS */
+a,
+button,
+input,
+select,
+textarea,
+label {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(10, 10, 10, 0.06);
 }
 
 /* Force native form controls & autofill to stay light (never dark mode) */

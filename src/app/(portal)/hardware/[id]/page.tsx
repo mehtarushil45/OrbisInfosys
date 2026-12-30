@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { HardwareDetailClient } from "@/components/HardwareDetailClient";
 import { attachSignedUrls } from "@/lib/data";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import type { HardwareEntry } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -17,9 +17,8 @@ export default async function HardwareDetailPage({
   const { id } = await params;
   if (!UUID_REGEX.test(id)) notFound();
 
-  const supabase = await createClient();
-  const [{ data: userData }, entryRes] = await Promise.all([
-    supabase.auth.getUser(),
+  const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
+  const [entryRes] = await Promise.all([
     supabase
       .from("hardware_entries")
       .select(
@@ -46,7 +45,7 @@ export default async function HardwareDetailPage({
   return (
     <HardwareDetailClient
       entry={withUrls}
-      userEmail={userData.user?.email ?? null}
+      userEmail={user?.email ?? null}
     />
   );
 }

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { ClientDetailClient } from "@/components/ClientDetailClient";
 import { attachSignedUrls } from "@/lib/data";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import type { Category, Client, HardwareEntry } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -17,10 +17,7 @@ export default async function ClientDetailPage({
   const { id } = await params;
   if (!UUID_REGEX.test(id)) notFound();
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
 
   const [clientRes, entriesRes, categoriesRes] = await Promise.all([
     supabase.from("clients").select("*").eq("id", id).single(),

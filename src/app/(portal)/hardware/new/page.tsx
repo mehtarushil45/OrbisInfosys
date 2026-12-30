@@ -1,6 +1,6 @@
 import { HardwareForm } from "@/components/HardwareForm";
 import { PageHeader } from "@/components/PageHeader";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import type { Category, Client, HardwareEntry, TeamMember } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -14,10 +14,7 @@ export default async function NewHardwarePage({
   searchParams: Promise<{ clientId?: string; duplicateFrom?: string }>;
 }) {
   const { clientId, duplicateFrom } = await searchParams;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
 
   const [clientsRes, categoriesRes, teamRes, dupRes] = await Promise.all([
     supabase

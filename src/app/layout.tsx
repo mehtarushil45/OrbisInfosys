@@ -9,6 +9,22 @@ export const metadata: Metadata = {
   },
   description:
     "Internal client and hardware deployment tracker for the Orbis Infosys team.",
+  applicationName: "Orbis Tracker",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Orbis Tracker",
+  },
+  icons: {
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  formatDetection: {
+    telephone: false,
+  },
   robots: {
     index: false,
     follow: false,
@@ -20,6 +36,7 @@ export const viewport: Viewport = {
   themeColor: "#ffffff",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -29,7 +46,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="light">
-      <body className="min-h-screen bg-[#FAFAFA] font-sans text-neutral-950 antialiased">
+      <body className="min-h-dvh bg-[#FAFAFA] font-sans text-neutral-950 antialiased">
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

@@ -1,14 +1,11 @@
 import { ClientsDirectoryClient } from "@/components/ClientsDirectoryClient";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import type { Client, ClientWithSummary } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function ClientsPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
 
   const [clientsRes, hardwareRes] = await Promise.all([
     supabase

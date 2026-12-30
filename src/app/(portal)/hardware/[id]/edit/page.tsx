@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { HardwareForm } from "@/components/HardwareForm";
 import { PageHeader } from "@/components/PageHeader";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import type { Category, Client, HardwareEntry, TeamMember } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -17,10 +17,9 @@ export default async function EditHardwarePage({
   const { id } = await params;
   if (!UUID_REGEX.test(id)) notFound();
 
-  const supabase = await createClient();
-  const [{ data: userData }, entryRes, clientsRes, categoriesRes, teamRes] =
+  const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
+  const [entryRes, clientsRes, categoriesRes, teamRes] =
     await Promise.all([
-      supabase.auth.getUser(),
       supabase.from("hardware_entries").select("*").eq("id", id).single(),
       supabase
         .from("clients")
@@ -50,7 +49,7 @@ export default async function EditHardwarePage({
         clients={(clientsRes.data ?? []) as Pick<Client, "id" | "name" | "city">[]}
         categories={(categoriesRes.data ?? []) as Category[]}
         teamMembers={(teamRes.data ?? []) as TeamMember[]}
-        userEmail={userData.user?.email ?? null}
+        userEmail={user?.email ?? null}
         initialEntry={entryRes.data as HardwareEntry}
       />
     </div>
