@@ -18,7 +18,7 @@ import {
   parseHardwareScanResult,
   type OcrExtractedFields,
 } from "@/lib/ocr-parser";
-import { runPaddleOcr, type PaddleModelTier } from "@/lib/paddle-ocr-client";
+import { runBrowserOcr, type OcrProgress } from "@/lib/ocr-client";
 import type { Category } from "@/lib/types";
 import { getReadableError } from "@/lib/utils";
 import { validateUploadFile } from "@/lib/validators";
@@ -35,7 +35,6 @@ export interface AppliedScanValues {
   invoiceNumber?: string;
   amountInr?: string;
   categoryId?: string;
-  attachFile?: File;
 }
 
 interface OcrScannerCardProps {
@@ -77,9 +76,12 @@ export function OcrScannerCard({
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const [scanning, setScanning] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string>("");
+  const [progress, setProgress] = useState<OcrProgress>({
+    label: "Reading photo...",
+    percent: 0,
+  });
   const [lastFile, setLastFile] = useState<File | null>(null);
-  const [modelTierUsed, setModelTierUsed] = useState<PaddleModelTier>("tiny");
+  const [usedHighAccuracy, setUsedHighAccuracy] = useState(false);
   const [averageScore, setAverageScore] = useState<number>(0);
   const [extracted, setExtracted] = useState<OcrExtractedFields | null>(null);
   const [draft, setDraft] = useState<DraftFields | null>(null);
@@ -95,17 +97,13 @@ export function OcrScannerCard({
     invoiceNumber: false,
     amountInr: false,
   });
-  const [attachScannedPhoto, setAttachScannedPhoto] = useState(true);
   const [showRawText, setShowRawText] = useState(false);
   const [copiedRaw, setCopiedRaw] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
 
-  async function processImageFile(file: File, tier: PaddleModelTier) {
+  async function processImageFile(file: File, highAccuracy: boolean) {
     if (!file.type.startsWith("image/")) {
-      showToast(
-        "Choose a clear photo (JPG, PNG, or WebP) to scan. PDFs can be attached below.",
-        "error"
-      );
+      showToast("Choose a clear photo (JPG, PNG, or WebP).", "error");
       return;
     }
 
@@ -118,21 +116,19 @@ export function OcrScannerCard({
     setScanError(null);
     setScanning(true);
     setLastFile(file);
-    setModelTierUsed(tier);
-    setStatusMessage("Reading photo...");
+    setUsedHighAccuracy(highAccuracy);
+    setProgress({ label: "Preparing photo...", percent: 5 });
 
     try {
-      const ocrOutput = await runPaddleOcr(file, tier, (msg) =>
-        setStatusMessage(
-          msg
-            .replace(/PP-OCRv6.*?\)/i, "scanner")
-            .replace(/PaddleOCR/gi, "text")
-        )
-      );
+      const ocrOutput = await runBrowserOcr(file, {
+        mode: "document",
+        highAccuracy,
+        onProgress: (info) => setProgress(info),
+      });
 
       const parsed = parseHardwareScanResult(ocrOutput.text, categories);
 
-      setAverageScore(ocrOutput.averageScore);
+      setAverageScore(ocrOutput.confidence / 100);
       setExtracted(parsed);
       setDraft({
         title: parsed.title ?? "",
@@ -158,15 +154,11 @@ export function OcrScannerCard({
         invoiceNumber: Boolean(parsed.invoiceNumber),
         amountInr: Boolean(parsed.amountInr),
       });
-      setAttachScannedPhoto(true);
       setShowRawText(parsed.detectedFieldCount === 0 && Boolean(parsed.rawText));
     } catch (err) {
-      setScanError(
-        `Could not scan photo: ${getReadableError(err)}`
-      );
+      setScanError(`Could not scan photo: ${getReadableError(err)}`);
     } finally {
       setScanning(false);
-      setStatusMessage("");
     }
   }
 
@@ -202,9 +194,6 @@ export function OcrScannerCard({
     }
     if (selected.amountInr && draft.amountInr.trim()) {
       values.amountInr = draft.amountInr.trim();
-    }
-    if (attachScannedPhoto && lastFile) {
-      values.attachFile = lastFile;
     }
 
     onApply(values);
@@ -261,7 +250,7 @@ export function OcrScannerCard({
           capture="environment"
           onChange={(e) => {
             const file = e.target.files?.[0];
-            if (file) void processImageFile(file, "tiny");
+            if (file) void processImageFile(file, false);
             e.target.value = "";
           }}
           className="hidden"
@@ -272,7 +261,7 @@ export function OcrScannerCard({
           accept="image/jpeg,image/png,image/webp"
           onChange={(e) => {
             const file = e.target.files?.[0];
-            if (file) void processImageFile(file, "tiny");
+            if (file) void processImageFile(file, false);
             e.target.value = "";
           }}
           className="hidden"
@@ -303,13 +292,21 @@ export function OcrScannerCard({
         {/* Loading State */}
         {scanning && (
           <div className="mt-4 rounded-xl border border-neutral-200 bg-neutral-50 p-4">
-            <div className="flex items-center gap-2.5 text-sm font-medium text-neutral-950">
-              <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-              <span>{statusMessage || "Scanning photo..."}</span>
+            <div className="flex items-center justify-between gap-2 text-sm font-medium text-neutral-950">
+              <span className="inline-flex items-center gap-2">
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                {progress.label}
+              </span>
+              <span className="text-xs font-semibold text-neutral-700">
+                {progress.percent}%
+              </span>
             </div>
-            <p className="mt-1.5 text-xs text-neutral-500">
-              Please wait a few seconds.
-            </p>
+            <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-neutral-200">
+              <div
+                style={{ width: `${Math.max(6, progress.percent)}%` }}
+                className="h-full rounded-full bg-neutral-950 transition-[width] duration-150"
+              />
+            </div>
           </div>
         )}
 
@@ -492,28 +489,14 @@ export function OcrScannerCard({
               </div>
             )}
 
-            {/* Attach Photo Option */}
-            {lastFile && (
-              <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900">
-                <input
-                  type="checkbox"
-                  checked={attachScannedPhoto}
-                  onChange={(e) => setAttachScannedPhoto(e.target.checked)}
-                  className="h-4 w-4 shrink-0 accent-neutral-950"
-                />
-                <span>Also attach this scanned photo to the record</span>
-              </label>
-            )}
-
-            {/* High-accuracy retry (only when tiny was used) */}
-            {modelTierUsed === "tiny" && lastFile && (
+            {!usedHighAccuracy && lastFile && (
               <button
                 type="button"
-                onClick={() => void processImageFile(lastFile, "small")}
+                onClick={() => void processImageFile(lastFile, true)}
                 className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-3 text-xs font-medium text-neutral-800 transition hover:bg-neutral-100"
               >
                 <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                Retry with higher accuracy
+                Retry with sharper contrast
               </button>
             )}
 
@@ -572,11 +555,11 @@ export function OcrScannerCard({
               <button
                 type="button"
                 onClick={handleApply}
-                disabled={selectedCount === 0 && !attachScannedPhoto}
+                disabled={selectedCount === 0}
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-neutral-950 px-5 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:opacity-50 sm:h-11"
               >
                 <Check className="h-4 w-4" />
-                Apply {selectedCount > 0 ? `${selectedCount} Field${selectedCount === 1 ? "" : "s"}` : "Photo"}
+                Apply {selectedCount > 0 ? `${selectedCount} Field${selectedCount === 1 ? "" : "s"}` : "Fields"}
               </button>
             </div>
           </div>

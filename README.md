@@ -69,10 +69,8 @@ Open [http://localhost:3000](http://localhost:3000) and sign in with the user yo
 - **Supabase Free Tier pause rule:** Free Supabase projects automatically pause after **7 days of inactivity**. If the team hasn't opened the site for a week and login fails, open the Supabase dashboard and click **Restore project** (no data is lost).
 - **Free storage limits:** `500 MB` database + `1 GB` file storage (plenty for thousands of records and site photos).
 - **Security reminder:** Do not store plaintext DVR/Wi-Fi passwords inside the Notes field—record device location, rack label, or IP/port instead.
-- **Smart Scan (Barcode + PaddleOCR PP-OCRv6):** On **Add / Edit Hardware**, employees can tap **Take Photo**, **Pick Photo**, or **Live Barcode / QR Scanner**.
-  - Barcodes/QR codes are decoded locally with exact checksum accuracy (native `BarcodeDetector` + `@zxing/browser`).
-  - Printed text is read on-device with **PaddleOCR PP-OCRv6 Tiny (~6 MB, cached after first scan)** and an optional one-tap **High-Accuracy PP-OCRv6 Small (~31 MB)** retry.
-  - **Mobile camera note:** Live camera streaming requires **HTTPS** (works automatically on Vercel's `https://...vercel.app` URL and on `http://localhost:3000`, not on plain `http://192.168.x.x` LAN URLs). **Take Photo** works everywhere.
+- **Serial & Label Scanner (Tesseract.js, In-Memory):** Reads printed serial numbers and label text directly in the browser with no image storage, no external API keys, and no server limits. Uses grayscale contrast stretching, auto-invert for white-on-black stickers, single-line alphanumeric whitelist mode for serials, real progress bars, and a 35s timeout guard.
+  - **Mobile camera note:** Live camera preview requires **HTTPS** (works automatically on Vercel's `https://...vercel.app` URL and on `http://localhost:3000`, not on plain `http://192.168.x.x` LAN URLs). **Take Photo** works everywhere.
 - **Regular backups:** Visit **Settings & Backup** monthly and click **Full Backup (JSON)** or **All Hardware (CSV)** for extra peace of mind.
 
 ---

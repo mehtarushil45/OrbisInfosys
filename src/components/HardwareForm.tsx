@@ -277,11 +277,8 @@ export function HardwareForm({
         return existing.join("\n");
       });
     }
-    if (values.attachFile) {
-      enqueueFiles([values.attachFile]);
-    }
     setErrors({});
-    showToast("Scanned details filled into the form. Review and save!");
+    showToast("Scanned details filled. Review and save.");
   }
 
   function handleAppendSerials(incomingSerials: string[]) {
