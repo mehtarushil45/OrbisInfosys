@@ -52,7 +52,7 @@ function ClientFormModalInner({
   const [email, setEmail] = useState(client?.email ?? "");
   const [city, setCity] = useState(client?.city ?? "");
   const [address, setAddress] = useState(client?.address ?? "");
-  const [gstin, setGstin] = useState(client?.gstin ?? "");
+  const [gstin] = useState(client?.gstin ?? "");
   const [notes, setNotes] = useState(client?.notes ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -262,20 +262,6 @@ function ClientFormModalInner({
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="Building, floor, landmark..."
                 className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-base text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 sm:py-2 sm:text-sm"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="client-gstin" className="mb-1.5 block text-sm font-medium text-neutral-900">
-                GSTIN <span className="font-normal text-neutral-500">(Optional)</span>
-              </label>
-              <input
-                id="client-gstin"
-                type="text"
-                value={gstin}
-                onChange={(e) => setGstin(e.target.value.toUpperCase())}
-                placeholder="e.g., 24XXXXXXXXXXXXX"
-                className="h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 text-base uppercase text-neutral-950 placeholder:normal-case placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 sm:h-10 sm:text-sm"
               />
             </div>
 

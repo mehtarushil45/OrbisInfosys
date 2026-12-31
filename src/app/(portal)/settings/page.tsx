@@ -6,12 +6,9 @@ import { usePortal } from "@/lib/portal-store";
 
 export default function SettingsPage() {
   const {
-    teamMembers,
     categories,
     loading,
     refresh,
-    upsertTeamMember,
-    removeTeamMember,
     upsertCategory,
     removeCategory,
   } = usePortal();
@@ -32,10 +29,7 @@ export default function SettingsPage() {
 
   return (
     <SettingsClient
-      teamMembers={teamMembers}
       categories={categories}
-      onTeamMemberAdded={upsertTeamMember}
-      onTeamMemberRemoved={removeTeamMember}
       onCategoryAdded={upsertCategory}
       onCategoryRemoved={removeCategory}
     />

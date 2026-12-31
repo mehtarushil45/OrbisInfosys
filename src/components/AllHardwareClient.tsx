@@ -43,18 +43,28 @@ export function AllHardwareClient({
     return Array.from(names).sort((a, b) => a.localeCompare(b));
   }, [teamMembers, entries]);
 
+  const otherCategoryId = useMemo(
+    () => categories.find((cat) => cat.name.trim().toLowerCase() === "other")?.id ?? null,
+    [categories]
+  );
+
+  const hasUncategorized = useMemo(
+    () => entries.some((entry) => !entry.category_id),
+    [entries]
+  );
+
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     const todayIso = getTodayIsoDate();
     return entries.filter((entry) => {
       if (dateFilter === "today" && entry.installed_date !== todayIso) return false;
       if (categoryFilter === "uncategorized" && entry.category_id) return false;
-      if (
-        categoryFilter !== "all" &&
-        categoryFilter !== "uncategorized" &&
-        entry.category_id !== categoryFilter
-      ) {
-        return false;
+      if (categoryFilter !== "all" && categoryFilter !== "uncategorized") {
+        const matchesOtherFallback =
+          categoryFilter === otherCategoryId && !entry.category_id;
+        if (entry.category_id !== categoryFilter && !matchesOtherFallback) {
+          return false;
+        }
       }
       if (techFilter !== "all" && entry.installed_by !== techFilter) return false;
       if (warrantyFilter !== "all") {
@@ -84,7 +94,7 @@ export function AllHardwareClient({
       }
       return true;
     });
-  }, [entries, search, categoryFilter, warrantyFilter, dateFilter, techFilter]);
+  }, [entries, search, categoryFilter, warrantyFilter, dateFilter, techFilter, otherCategoryId]);
 
   const hasActiveFilters =
     search.trim().length > 0 ||
@@ -162,7 +172,9 @@ export function AllHardwareClient({
                   {cat.name}
                 </option>
               ))}
-              <option value="uncategorized">Other</option>
+              {!otherCategoryId && hasUncategorized && (
+                <option value="uncategorized">Other</option>
+              )}
             </select>
 
             <select

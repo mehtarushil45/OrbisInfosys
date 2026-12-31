@@ -8,7 +8,6 @@ import {
   Camera,
   Check,
   Copy,
-  Files,
   Loader2,
   Pencil,
   ScanText,
@@ -190,13 +189,6 @@ export function HardwareDetailClient({
         actions={
           <>
             <Link
-              href={`/hardware/new?duplicateFrom=${entry.id}`}
-              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3.5 text-sm font-medium text-neutral-900 hover:bg-neutral-50"
-            >
-              <Files className="h-4 w-4" />
-              Duplicate
-            </Link>
-            <Link
               href={`/hardware/${entry.id}/edit`}
               className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-neutral-950 px-4 text-sm font-semibold text-white hover:bg-neutral-800"
             >
@@ -289,17 +281,12 @@ export function HardwareDetailClient({
 
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-              Invoice / Amount
+              Amount
             </dt>
             <dd className="mt-1 font-medium text-neutral-950">
-              {[
-                entry.invoice_number,
-                entry.amount_inr !== null && entry.amount_inr !== undefined
-                  ? formatInr(entry.amount_inr)
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(" · ") || "—"}
+              {entry.amount_inr !== null && entry.amount_inr !== undefined
+                ? formatInr(entry.amount_inr)
+                : "—"}
             </dd>
           </div>
         </dl>

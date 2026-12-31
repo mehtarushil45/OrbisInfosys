@@ -1,100 +1,37 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Loader2, Plus, Tag, Trash2, Users } from "lucide-react";
+import { Download, Loader2, Plus, Tag, Trash2 } from "lucide-react";
 import { COMPANY_PROFILE } from "@/lib/constants";
 import { buildCsv, getTodayIsoDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
-import type { Category, Client, HardwareEntry, TeamMember } from "@/lib/types";
+import type { Category, Client, HardwareEntry } from "@/lib/types";
 import { downloadTextFile, getReadableError } from "@/lib/utils";
-import { categorySchema, getFirstZodError, teamMemberSchema } from "@/lib/validators";
+import { categorySchema, getFirstZodError } from "@/lib/validators";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { PageHeader } from "./PageHeader";
 import { useToast } from "./Toast";
 
 interface SettingsClientProps {
-  teamMembers: TeamMember[];
   categories: Category[];
-  onTeamMemberAdded: (member: TeamMember) => void;
-  onTeamMemberRemoved: (memberId: string) => void;
   onCategoryAdded: (category: Category) => void;
   onCategoryRemoved: (categoryId: string) => void;
 }
 
 export function SettingsClient({
-  teamMembers,
   categories,
-  onTeamMemberAdded,
-  onTeamMemberRemoved,
   onCategoryAdded,
   onCategoryRemoved,
 }: SettingsClientProps) {
   const { showToast } = useToast();
 
-  const [newMemberName, setNewMemberName] = useState("");
-  const [newMemberPhone, setNewMemberPhone] = useState("");
-  const [addingMember, setAddingMember] = useState(false);
-
   const [newCategoryName, setNewCategoryName] = useState("");
   const [addingCategory, setAddingCategory] = useState(false);
 
-  const [pendingDeleteMember, setPendingDeleteMember] = useState<TeamMember | null>(null);
   const [pendingDeleteCategory, setPendingDeleteCategory] = useState<Category | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const [exporting, setExporting] = useState<"clients" | "hardware" | "json" | null>(null);
-
-  async function handleAddMember(event: React.FormEvent) {
-    event.preventDefault();
-    const parsed = teamMemberSchema.safeParse({
-      name: newMemberName,
-      phone: newMemberPhone,
-    });
-    if (!parsed.success) {
-      showToast(getFirstZodError(parsed.error), "error");
-      return;
-    }
-
-    setAddingMember(true);
-    try {
-      const supabase = createClient();
-      const { data, error } = await supabase
-        .from("team_members")
-        .insert(parsed.data)
-        .select()
-        .single();
-
-      if (error || !data) throw new Error(error?.message ?? "Could not add member.");
-      onTeamMemberAdded(data as TeamMember);
-      setNewMemberName("");
-      setNewMemberPhone("");
-      showToast(`Added "${data.name}".`);
-    } catch (err) {
-      showToast(getReadableError(err), "error");
-    } finally {
-      setAddingMember(false);
-    }
-  }
-
-  async function handleConfirmDeleteMember() {
-    if (!pendingDeleteMember) return;
-    setDeleting(true);
-    try {
-      const supabase = createClient();
-      const { error } = await supabase
-        .from("team_members")
-        .delete()
-        .eq("id", pendingDeleteMember.id);
-      if (error) throw new Error(error.message);
-      onTeamMemberRemoved(pendingDeleteMember.id);
-      showToast(`Removed "${pendingDeleteMember.name}".`);
-      setPendingDeleteMember(null);
-    } catch (err) {
-      showToast(getReadableError(err), "error");
-    } finally {
-      setDeleting(false);
-    }
-  }
 
   async function handleAddCategory(event: React.FormEvent) {
     event.preventDefault();
@@ -276,71 +213,6 @@ export function SettingsClient({
     <div className="mx-auto max-w-4xl space-y-5">
       <PageHeader title="Settings" />
 
-      {/* Team */}
-      <section className="rounded-xl border border-neutral-200 bg-white p-5">
-        <div className="mb-3.5 flex items-center gap-2.5">
-          <Users className="h-4 w-4 shrink-0 text-neutral-700" />
-          <h2 className="text-base font-semibold text-neutral-950">Team</h2>
-        </div>
-
-        <form onSubmit={handleAddMember} className="mb-4 flex flex-col gap-2 sm:flex-row">
-          <input
-            type="text"
-            value={newMemberName}
-            onChange={(e) => setNewMemberName(e.target.value)}
-            placeholder="Name"
-            className="h-11 flex-1 rounded-lg border border-neutral-300 bg-white px-3 text-base text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none sm:h-10 sm:text-sm"
-          />
-          <input
-            type="tel"
-            value={newMemberPhone}
-            onChange={(e) => setNewMemberPhone(e.target.value)}
-            placeholder="Phone (optional)"
-            className="h-11 rounded-lg border border-neutral-300 bg-white px-3 text-base text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none sm:h-10 sm:w-44 sm:text-sm"
-          />
-          <button
-            type="submit"
-            disabled={addingMember}
-            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-neutral-950 px-4 text-sm font-semibold text-white hover:bg-neutral-800 disabled:opacity-60 sm:h-10"
-          >
-            {addingMember ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Plus className="h-4 w-4" />
-            )}
-            Add
-          </button>
-        </form>
-
-        {teamMembers.length === 0 ? (
-          <p className="text-sm text-neutral-500">No names added yet.</p>
-        ) : (
-          <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200">
-            {teamMembers.map((member) => (
-              <li
-                key={member.id}
-                className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm"
-              >
-                <div className="min-w-0">
-                  <p className="truncate font-medium text-neutral-950">{member.name}</p>
-                  {member.phone && (
-                    <p className="text-xs text-neutral-500">{member.phone}</p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPendingDeleteMember(member)}
-                  aria-label={`Remove ${member.name}`}
-                  className="rounded-md p-1.5 text-neutral-400 hover:bg-red-50 hover:text-[#DC2626]"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
       {/* Categories */}
       <section className="rounded-xl border border-neutral-200 bg-white p-5">
         <div className="mb-3.5 flex items-center gap-2.5">
@@ -443,17 +315,6 @@ export function SettingsClient({
           </button>
         </div>
       </section>
-
-      <ConfirmDialog
-        open={Boolean(pendingDeleteMember)}
-        title="Remove member?"
-        description={`Remove "${pendingDeleteMember?.name ?? ""}" from the list?`}
-        confirmLabel="Remove"
-        destructive
-        loading={deleting}
-        onConfirm={handleConfirmDeleteMember}
-        onClose={() => setPendingDeleteMember(null)}
-      />
 
       <ConfirmDialog
         open={Boolean(pendingDeleteCategory)}
