@@ -52,7 +52,7 @@ export function ClientsDirectoryClient({
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-neutral-950 px-4 text-sm font-semibold text-white transition hover:bg-neutral-800 sm:h-10 sm:rounded-lg"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#06323B] to-[#0B5563] px-4 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(6,50,59,0.20)] transition hover:opacity-95 sm:h-10"
           >
             <Plus className="h-4 w-4" />
             Add Client
@@ -152,7 +152,7 @@ export function ClientsDirectoryClient({
             return (
               <article
                 key={client.id}
-                className="flex flex-col rounded-xl border border-neutral-200 bg-white p-5 transition hover:border-neutral-400"
+                className="flex flex-col rounded-2xl bg-white p-5 shadow-[0_2px_12px_rgba(6,50,59,0.04)] ring-1 ring-neutral-900/6 transition hover:shadow-[0_8px_24px_rgba(6,50,59,0.09)] hover:ring-[#0B5563]/25"
               >
                 <div className="flex items-start justify-between gap-3">
                   <Link
@@ -211,7 +211,7 @@ export function ClientsDirectoryClient({
                   <Link
                     href={`/hardware/new?clientId=${client.id}`}
                     prefetch
-                    className="inline-flex h-10 items-center justify-center gap-1 rounded-lg bg-neutral-950 px-3.5 text-xs font-semibold text-white transition hover:bg-neutral-800 whitespace-nowrap sm:h-9"
+                    className="inline-flex h-10 items-center justify-center gap-1 rounded-xl bg-[#0B5563] px-3.5 text-xs font-semibold text-white transition hover:bg-[#08434E] whitespace-nowrap sm:h-9"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add

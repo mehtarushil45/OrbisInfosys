@@ -6,7 +6,7 @@ export default function SetupPage() {
     <div className="min-h-screen bg-[#FAFAFA] px-4 py-12">
       <div className="mx-auto max-w-2xl">
         <div className="mb-6 flex justify-center">
-          <BrandLogo />
+          <BrandLogo size="lg" />
         </div>
 
         <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm sm:p-8">

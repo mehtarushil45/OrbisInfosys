@@ -9,12 +9,13 @@
 
 :root {
   color-scheme: light;
-  --background: #fafafa;
+  --background: #f2f6f7;
   --surface: #ffffff;
-  --foreground: #0a0a0a;
-  --muted: #525252;
-  --border: #e5e5e5;
-  --brand: #dc2626;
+  --foreground: #0a1417;
+  --muted: #526368;
+  --border: #dfe7ea;
+  --brand: #0b5563;
+  --brand-deep: #06323b;
 }
 
 html,

@@ -3,7 +3,7 @@
 import { use, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { PrintActions } from "@/components/PrintActions";
-import { COMPANY_PROFILE } from "@/lib/constants";
+import { BrandLogo } from "@/components/BrandLogo";
 import { formatDisplayDate, formatInr, getTodayIsoDate } from "@/lib/format";
 import { usePortal } from "@/lib/portal-store";
 
@@ -56,9 +56,7 @@ export default function PrintClientSummaryPage({
 
       <div className="rounded-xl border border-neutral-200 bg-white p-6 sm:p-8 print:rounded-none print:border-0 print:p-0">
         <header className="flex flex-col justify-between gap-2 border-b-2 border-neutral-950 pb-4 sm:flex-row sm:items-end">
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#DC2626]">
-            {COMPANY_PROFILE.name}
-          </h1>
+          <BrandLogo size="lg" />
           <div className="text-xs text-neutral-700 sm:text-right">
             <p className="font-semibold text-neutral-950">Hardware Summary</p>
             <p>{formatDisplayDate(getTodayIsoDate())}</p>

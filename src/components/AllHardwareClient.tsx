@@ -109,7 +109,7 @@ export function AllHardwareClient({
           <Link
             href="/hardware/new"
             prefetch
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-neutral-950 px-4 text-sm font-semibold text-white transition hover:bg-neutral-800 sm:h-10 sm:rounded-lg"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#06323B] to-[#0B5563] px-4 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(6,50,59,0.20)] transition hover:opacity-95 sm:h-10"
           >
             <Plus className="h-4 w-4" />
             Add Hardware
@@ -124,7 +124,7 @@ export function AllHardwareClient({
       )}
 
       {!loading && entries.length > 0 && (
-        <section className="mb-5 rounded-xl border border-neutral-200 bg-white p-3.5 sm:p-4">
+        <section className="mb-5 rounded-2xl bg-white p-3.5 shadow-[0_2px_12px_rgba(6,50,59,0.04)] ring-1 ring-neutral-900/6 sm:p-4">
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             <div className="relative sm:col-span-2 lg:col-span-2">
               <Search
@@ -353,7 +353,7 @@ export function AllHardwareClient({
                 key={item.id}
                 href={`/hardware/${item.id}`}
                 prefetch
-                className="block rounded-xl border border-neutral-200 bg-white p-4 transition hover:border-neutral-400"
+                className="block rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgba(6,50,59,0.04)] ring-1 ring-neutral-900/6 transition active:scale-[0.99] hover:shadow-[0_6px_20px_rgba(6,50,59,0.09)] hover:ring-[#0B5563]/25"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">

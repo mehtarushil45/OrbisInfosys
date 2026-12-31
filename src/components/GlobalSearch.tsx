@@ -127,7 +127,7 @@ export function GlobalSearch() {
       <div className="relative">
         <Search
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400"
+          className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-[#0B5563]"
         />
         <input
           type="search"
@@ -149,7 +149,7 @@ export function GlobalSearch() {
           }}
           placeholder="Search company, CCTV, brand, model, or serial number..."
           aria-label="Search clients and hardware"
-          className="h-11 w-full rounded-xl border border-neutral-300 bg-white pr-10 pl-10 text-base text-neutral-950 placeholder:text-neutral-400 transition focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 sm:text-sm"
+          className="h-12 w-full rounded-2xl border border-white/90 bg-white/80 pr-10 pl-11 text-base text-[#0A1417] shadow-[0_4px_20px_rgba(6,50,59,0.06)] placeholder:text-[#526368]/80 backdrop-blur-xl transition focus:border-[#0B5563]/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B5563]/20 sm:text-sm"
         />
         {query && (
           <button
@@ -170,7 +170,7 @@ export function GlobalSearch() {
       </div>
 
       {showDropdown && (
-        <div className="absolute inset-x-0 top-[calc(100%+6px)] z-40 max-h-[70vh] overflow-y-auto rounded-xl border border-neutral-200 bg-white p-2 shadow-xl">
+        <div className="absolute inset-x-0 top-[calc(100%+8px)] z-40 max-h-[70vh] overflow-y-auto rounded-2xl border border-white/85 bg-white/92 p-2 shadow-[0_14px_40px_rgba(15,23,42,0.14)] ring-1 ring-neutral-900/5 backdrop-blur-xl">
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-6 text-sm text-neutral-500">
               <Loader2 className="h-4 w-4 animate-spin" />

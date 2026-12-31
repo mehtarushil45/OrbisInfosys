@@ -120,10 +120,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-dvh bg-[#FAFAFA] text-neutral-950">
+    <div className="min-h-dvh bg-[#F2F6F7] text-neutral-950">
       {/* Desktop Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-neutral-200 bg-white md:flex print:hidden">
-        <div className="flex h-16 items-center border-b border-neutral-200 px-5">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-neutral-200/80 bg-white/90 backdrop-blur-xl md:flex print:hidden">
+        <div className="flex h-16 items-center border-b border-neutral-200/70 px-4">
           <Link href="/" prefetch className="rounded-md focus:outline-none">
             <BrandLogo />
           </Link>
@@ -133,7 +133,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link
             href="/hardware/new"
             prefetch
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-neutral-950 px-4 text-sm font-semibold text-white transition hover:bg-neutral-800"
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#06323B] to-[#0B5563] px-4 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(6,50,59,0.22)] transition hover:opacity-95"
           >
             <Plus className="h-4 w-4 shrink-0" />
             Add Hardware
@@ -150,16 +150,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href={item.href}
                 prefetch
                 className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition",
+                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition",
                   active
-                    ? "bg-neutral-100 font-semibold text-neutral-950"
-                    : "font-medium text-neutral-600 hover:bg-neutral-50 hover:text-neutral-950"
+                    ? "bg-[#0B5563]/10 font-semibold text-[#06323B]"
+                    : "font-medium text-neutral-600 hover:bg-neutral-100/80 hover:text-neutral-950"
                 )}
               >
                 <Icon
                   className={cn(
                     "h-4 w-4 shrink-0",
-                    active ? "text-neutral-950" : "text-neutral-500"
+                    active ? "text-[#0B5563]" : "text-neutral-500"
                   )}
                 />
                 <span>{item.label}</span>
@@ -190,10 +190,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      {/* Mobile Top Bar */}
-      <header className="sticky top-0 z-40 border-b border-neutral-200 bg-white pt-[env(safe-area-inset-top)] md:hidden print:hidden">
-        <div className="flex h-14 items-center justify-between gap-2 px-2">
-          <div className="flex min-w-0 items-center gap-1.5">
+      {/* Mobile Top Bar (64px height, 44px Apple HIG tap targets) */}
+      <header className="sticky top-0 z-40 border-b border-white/85 bg-white/75 pt-[env(safe-area-inset-top)] shadow-[0_2px_16px_rgba(6,50,59,0.04)] backdrop-blur-xl md:hidden print:hidden">
+        <div className="flex h-16 items-center justify-between gap-3 px-4">
+          <div className="flex min-w-0 items-center gap-2">
             {mobileMeta.backHref ? (
               <button
                 type="button"
@@ -205,34 +205,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   }
                 }}
                 aria-label="Go back"
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-neutral-900 active:bg-neutral-100"
+                className="-ml-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#06323B] active:bg-neutral-900/5"
               >
                 <ArrowLeft className="h-5 w-5" />
               </button>
             ) : (
-              <Link href="/" prefetch className="flex items-center pl-2 pr-1">
+              <Link href="/" prefetch className="flex items-center shrink-0">
                 <BrandLogo />
               </Link>
             )}
 
             {mobileMeta.backHref && (
-              <span className="truncate text-base font-semibold text-neutral-950">
+              <span className="truncate text-[17px] font-semibold leading-6 text-[#0A1417]">
                 {mobileMeta.title}
               </span>
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-0.5 pr-1">
+          <div className="flex shrink-0 items-center gap-2">
             {!mobileMeta.isFormRoute && (
               <button
                 type="button"
                 onClick={() => void handleRefresh()}
                 disabled={refreshing}
                 aria-label="Refresh"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-neutral-700 active:bg-neutral-100 disabled:opacity-60"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/90 bg-white/80 text-[#06323B] shadow-[0_2px_10px_rgba(6,50,59,0.06)] backdrop-blur-md transition active:scale-95 active:bg-white disabled:opacity-60"
               >
                 <RefreshCw
-                  className={cn("h-4 w-4", refreshing && "animate-spin text-neutral-950")}
+                  className={cn("h-4.5 w-4.5", refreshing && "animate-spin")}
                 />
               </button>
             )}
@@ -243,13 +243,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={() => setAccountOpen((curr) => !curr)}
                 aria-label="Account"
                 aria-expanded={accountOpen}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-neutral-700 active:bg-neutral-100"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/90 bg-white/80 text-[#06323B] shadow-[0_2px_10px_rgba(6,50,59,0.06)] backdrop-blur-md transition active:scale-95 active:bg-white"
               >
                 <UserCircle2 className="h-5 w-5" />
               </button>
 
               {accountOpen && (
-                <div className="absolute right-0 top-[calc(100%+6px)] z-50 w-56 rounded-xl border border-neutral-200 bg-white p-3 shadow-lg">
+                <div className="absolute right-0 top-[calc(100%+8px)] z-50 w-56 rounded-2xl border border-white/85 bg-white/92 p-3 shadow-[0_12px_36px_rgba(15,23,42,0.14)] ring-1 ring-neutral-900/5 backdrop-blur-xl">
                   {userEmail && (
                     <p className="mb-2.5 truncate text-xs font-medium text-neutral-800">
                       {userEmail}
@@ -282,16 +282,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           refreshing={refreshing}
           onRefresh={handleRefresh}
         >
-          <main className="mx-auto w-full max-w-6xl px-4 py-4 pb-[calc(6.75rem+env(safe-area-inset-bottom))] sm:px-6 md:py-8 md:pb-10 lg:px-8 print:max-w-none print:p-0">
+          <main className="mx-auto w-full max-w-6xl px-4 py-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] sm:px-6 md:py-8 md:pb-10 lg:px-8 print:max-w-none print:p-0">
             {children}
           </main>
         </PullToRefresh>
       </div>
 
-      {/* Mobile Bottom Navigation */}
+      {/* Floating Frosted 5-Tab Bottom Dock */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-neutral-200 bg-white pt-1 pb-[calc(0.35rem+env(safe-area-inset-bottom))] md:hidden print:hidden"
+        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-5 items-center rounded-3xl border border-white/90 bg-white/85 px-2 py-1.5 shadow-[0_14px_38px_rgba(6,50,59,0.16)] backdrop-blur-2xl md:hidden print:hidden"
       >
         <MobileTabLink
           href="/"
@@ -309,12 +309,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           href="/hardware/new"
           prefetch
           aria-label="Add hardware"
-          className="flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold text-neutral-950 active:bg-neutral-100"
+          className="-mt-4 flex min-h-12 flex-col items-center justify-center gap-0.5 text-xs font-semibold leading-4 text-[#06323B] transition active:scale-95"
         >
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-neutral-950 text-white">
-            <Plus className="h-4 w-4" />
+          <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-linear-to-br from-[#06323B] to-[#0B5563] text-white shadow-[0_8px_20px_rgba(6,50,59,0.28)] ring-4 ring-white/85">
+            <Plus className="h-6 w-6" />
           </span>
-          <span>Add</span>
+          <span className="leading-4">Add</span>
         </Link>
         <MobileTabLink
           href="/hardware"
@@ -353,20 +353,19 @@ function MobileTabLink({
       prefetch
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] transition active:bg-neutral-100",
-        active ? "font-semibold text-neutral-950" : "font-medium text-neutral-500"
+        "flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl py-1.5 text-xs leading-4 transition active:scale-95",
+        active
+          ? "bg-[#0B5563]/10 font-semibold text-[#06323B]"
+          : "font-medium text-[#526368] hover:text-[#0A1417]"
       )}
     >
-      <span
-        aria-hidden="true"
+      <Icon
         className={cn(
-          "flex h-7 w-11 items-center justify-center rounded-full",
-          active ? "bg-neutral-100" : "bg-transparent"
+          "h-5 w-5",
+          active ? "text-[#06323B]" : "text-[#526368]"
         )}
-      >
-        <Icon className={cn("h-[18px] w-[18px]", active ? "text-neutral-950" : "text-neutral-500")} />
-      </span>
-      <span className="leading-none">{label}</span>
+      />
+      <span className="leading-4">{label}</span>
     </Link>
   );
 }

@@ -57,11 +57,11 @@ function LoginForm() {
   return (
     <div className="w-full max-w-sm">
       <div className="mb-7 flex justify-center">
-        <BrandLogo />
+        <BrandLogo size="lg" />
       </div>
 
-      <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm sm:p-7">
-        <h1 className="mb-5 text-lg font-bold tracking-tight text-neutral-950">
+      <div className="rounded-3xl border border-white/90 bg-white/85 p-6 shadow-[0_18px_48px_rgba(6,50,59,0.10)] ring-1 ring-neutral-900/5 backdrop-blur-xl sm:p-8">
+        <h1 className="mb-5 text-xl font-bold tracking-tight text-neutral-950">
           Sign In
         </h1>
 
@@ -120,7 +120,7 @@ function LoginForm() {
           <button
             type="submit"
             disabled={submitting}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-neutral-950 px-4 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:opacity-60"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#06323B] to-[#0B5563] px-4 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(6,50,59,0.22)] transition hover:opacity-95 disabled:opacity-60"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             {submitting ? "Signing in..." : "Sign In"}
@@ -133,12 +133,22 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-[#FAFAFA] px-4 py-12">
-      <Suspense
-        fallback={<Loader2 className="h-5 w-5 animate-spin text-neutral-500" />}
-      >
-        <LoginForm />
-      </Suspense>
+    <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-linear-to-br from-[#EAF3F5] via-[#F4F8F9] to-[#E2F1F3] px-4 py-12">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 -left-20 h-80 w-80 rounded-full bg-[#0B5563]/16 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-24 -right-20 h-80 w-80 rounded-full bg-teal-300/30 blur-3xl"
+      />
+      <div className="relative z-10 w-full max-w-sm">
+        <Suspense
+          fallback={<Loader2 className="h-5 w-5 animate-spin text-neutral-500" />}
+        >
+          <LoginForm />
+        </Suspense>
+      </div>
     </div>
   );
 }
