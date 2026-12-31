@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Camera,
   FileText,
   Loader2,
   Plus,
@@ -24,7 +23,7 @@ import {
 } from "@/lib/validators";
 import { ClientFormModal } from "./ClientFormModal";
 import { OcrScannerCard, type AppliedScanValues } from "./OcrScannerCard";
-import { SerialScannerModal } from "./SerialScannerModal";
+import { SerialScannerModal, type SaveSerialResult } from "./SerialScannerModal";
 import { useToast } from "./Toast";
 
 interface QueuedFile {
@@ -59,7 +58,6 @@ export function HardwareForm({
   const router = useRouter();
   const { showToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   const [clientOptions, setClientOptions] = useState(initialClients);
   const [newClientOpen, setNewClientOpen] = useState(false);
@@ -281,35 +279,43 @@ export function HardwareForm({
     showToast("Scanned details filled. Review and save.");
   }
 
-  function handleAppendSerials(incomingSerials: string[]) {
-    if (incomingSerials.length === 0) return;
+  function handleAppendSerials(incomingSerials: string[]): SaveSerialResult {
+    if (incomingSerials.length === 0) {
+      return { ok: false, error: "Enter a serial number." };
+    }
 
-    setSerialNumbers((current) => {
-      const existing = current
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean);
-      const seen = new Set(existing.map((s) => s.toUpperCase()));
-      for (const s of incomingSerials) {
-        const cleaned = s.trim();
-        if (!cleaned) continue;
-        if (!seen.has(cleaned.toUpperCase())) {
-          existing.push(cleaned);
-          seen.add(cleaned.toUpperCase());
-        }
+    const existing = serialNumbers
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const seen = new Set(existing.map((s) => s.toUpperCase()));
+    const added: string[] = [];
+
+    for (const s of incomingSerials) {
+      const cleaned = s.trim();
+      if (!cleaned) continue;
+      if (seen.has(cleaned.toUpperCase())) {
+        return { ok: false, duplicate: true, error: "Already scanned" };
       }
-      return existing.join("\n");
-    });
+      existing.push(cleaned);
+      seen.add(cleaned.toUpperCase());
+      added.push(cleaned);
+    }
 
-    if (incomingSerials.length > 1 && quantity === "1") {
-      setQuantity(String(incomingSerials.length));
+    if (added.length === 0) {
+      return { ok: false, error: "Enter a serial number." };
+    }
+
+    setSerialNumbers(existing.join("\n"));
+
+    if (added.length > 1 && quantity === "1") {
+      setQuantity(String(added.length));
     }
 
     showToast(
-      `Added ${incomingSerials.length} serial ${
-        incomingSerials.length === 1 ? "number" : "numbers"
-      }.`
+      `Added ${added.length} serial ${added.length === 1 ? "number" : "numbers"}.`
     );
+    return { ok: true };
   }
 
   const isSaving = Boolean(savingLabel);
@@ -607,17 +613,6 @@ export function HardwareForm({
               }}
               className="hidden"
             />
-            <input
-              ref={cameraInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={(e) => {
-                if (e.target.files) enqueueFiles(e.target.files);
-                e.target.value = "";
-              }}
-              className="hidden"
-            />
 
             <Upload className="mx-auto mb-2 h-6 w-6 text-neutral-500" />
             <p className="text-sm font-medium text-neutral-900">
@@ -631,14 +626,6 @@ export function HardwareForm({
               >
                 <Upload className="h-4 w-4" />
                 Choose Files
-              </button>
-              <button
-                type="button"
-                onClick={() => cameraInputRef.current?.click()}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3.5 text-sm font-medium text-neutral-900 transition hover:bg-neutral-50 sm:hidden"
-              >
-                <Camera className="h-4 w-4" />
-                Take Photo
               </button>
             </div>
           </div>
@@ -729,13 +716,10 @@ export function HardwareForm({
 
       <SerialScannerModal
         open={serialScanOpen}
+        knownModel={model}
+        existingSerials={[serialNumbers]}
         onClose={() => setSerialScanOpen(false)}
-        onSaveSerials={(serials) => {
-          setSerialScanOpen(false);
-          if (serials.length > 0) {
-            handleAppendSerials(serials);
-          }
-        }}
+        onSaveSerials={(serials) => handleAppendSerials(serials)}
       />
     </>
   );

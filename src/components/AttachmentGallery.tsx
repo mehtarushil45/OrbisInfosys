@@ -89,7 +89,7 @@ export function AttachmentGallery({ attachments, onDelete }: AttachmentGalleryPr
                   <button
                     type="button"
                     onClick={() => setLightboxIndex(index)}
-                    className="block aspect-[4/3] w-full overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950"
+                    className="block aspect-4/3 w-full overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950"
                     title={`Open ${image.file_name}`}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -100,7 +100,7 @@ export function AttachmentGallery({ attachments, onDelete }: AttachmentGalleryPr
                     />
                   </button>
                 ) : (
-                  <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 p-3 text-center text-neutral-400">
+                  <div className="flex aspect-4/3 w-full flex-col items-center justify-center gap-1 p-3 text-center text-neutral-400">
                     <ImageOff className="h-5 w-5" />
                     <span className="text-[11px]">Preview unavailable</span>
                   </div>
@@ -226,7 +226,7 @@ export function AttachmentGallery({ attachments, onDelete }: AttachmentGalleryPr
               </div>
             </div>
 
-            <div className="relative flex min-h-[240px] flex-1 items-center justify-center bg-neutral-100 p-4">
+            <div className="relative flex min-h-60 flex-1 items-center justify-center bg-neutral-100 p-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={activeImage.signed_url}

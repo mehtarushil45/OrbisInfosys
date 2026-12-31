@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import {
-  Camera,
   Check,
   ChevronDown,
   ChevronUp,
@@ -72,7 +71,6 @@ export function OcrScannerCard({
   onApply,
 }: OcrScannerCardProps) {
   const { showToast } = useToast();
-  const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const [scanning, setScanning] = useState(false);
@@ -214,7 +212,6 @@ export function OcrScannerCard({
   const selectedCount = Object.values(selected).filter(Boolean).length;
 
   return (
-    <>
       <section className="rounded-xl border border-neutral-300 bg-white p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5">
@@ -242,19 +239,7 @@ export function OcrScannerCard({
           )}
         </div>
 
-        {/* Hidden file inputs */}
-        <input
-          ref={cameraInputRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void processImageFile(file, false);
-            e.target.value = "";
-          }}
-          className="hidden"
-        />
+        {/* Hidden file input */}
         <input
           ref={galleryInputRef}
           type="file"
@@ -267,21 +252,13 @@ export function OcrScannerCard({
           className="hidden"
         />
 
-        {/* Idle / Action Buttons (Mobile-First Big Tap Targets) */}
+        {/* Idle / Action Button */}
         {!scanning && !extracted && (
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => cameraInputRef.current?.click()}
-              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-neutral-950 px-3 text-sm font-semibold text-white transition hover:bg-neutral-800 active:scale-[0.99]"
-            >
-              <Camera className="h-4 w-4 shrink-0" />
-              <span>Take Photo</span>
-            </button>
+          <div className="mt-4">
             <button
               type="button"
               onClick={() => galleryInputRef.current?.click()}
-              className="flex h-12 items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 text-sm font-semibold text-neutral-900 transition hover:bg-neutral-50 active:scale-[0.99]"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-neutral-950 px-3 text-sm font-semibold text-white transition hover:bg-neutral-800 active:scale-[0.99]"
             >
               <ImagePlus className="h-4 w-4 shrink-0" />
               <span>Pick Photo</span>
@@ -396,6 +373,11 @@ export function OcrScannerCard({
                     if (val.trim()) setSelected((s) => ({ ...s, serialNumbers: true }));
                   }}
                 />
+                {draft.serialNumbers.trim() && (
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-900">
+                    Double-check serial numbers (0/O, 1/I, 5/S, 8/B, 2/Z) against the label before applying.
+                  </p>
+                )}
 
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <ScanFieldRow
@@ -534,7 +516,7 @@ export function OcrScannerCard({
                         )}
                       </button>
                     </div>
-                    <pre className="max-h-44 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-neutral-800">
+                    <pre className="max-h-44 overflow-auto whitespace-pre-wrap wrap-break-word font-mono text-[11px] text-neutral-800">
                       {extracted.rawText}
                     </pre>
                   </div>
@@ -565,7 +547,6 @@ export function OcrScannerCard({
           </div>
         )}
       </section>
-    </>
   );
 }
 

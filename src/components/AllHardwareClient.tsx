@@ -282,7 +282,7 @@ export function AllHardwareClient({
                     const fileCount = item.hardware_attachments?.length ?? 0;
                     return (
                       <tr key={item.id} className="transition hover:bg-neutral-50">
-                        <td className="max-w-[300px] px-4 py-3.5 align-top">
+                        <td className="max-w-75 px-4 py-3.5 align-top">
                           <Link
                             href={`/hardware/${item.id}`}
                             prefetch

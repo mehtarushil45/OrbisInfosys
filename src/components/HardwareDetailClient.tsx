@@ -29,7 +29,7 @@ import { getReadableError } from "@/lib/utils";
 import { AttachmentGallery } from "./AttachmentGallery";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { PageHeader } from "./PageHeader";
-import { SerialScannerModal } from "./SerialScannerModal";
+import { SerialScannerModal, type SaveSerialResult } from "./SerialScannerModal";
 import { useToast } from "./Toast";
 import { WarrantyBadge } from "./WarrantyBadge";
 
@@ -63,8 +63,10 @@ export function HardwareDetailClient({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  async function handleScannedSerials(incomingSerials: string[]) {
-    if (incomingSerials.length === 0) return;
+  async function handleScannedSerials(incomingSerials: string[]): Promise<SaveSerialResult> {
+    if (incomingSerials.length === 0) {
+      return { ok: false, error: "Enter a serial number." };
+    }
 
     const existing = (entry.serial_numbers ?? "")
       .split(/\r?\n/)
@@ -77,15 +79,16 @@ export function HardwareDetailClient({
       const value = raw.trim();
       if (!value) continue;
       const key = value.toUpperCase();
-      if (seen.has(key)) continue;
+      if (seen.has(key)) {
+        return { ok: false, duplicate: true, error: "Already scanned" };
+      }
       existing.push(value);
       seen.add(key);
       added += 1;
     }
 
     if (added === 0) {
-      showToast("Serial already saved.");
-      return;
+      return { ok: false, error: "Enter a serial number." };
     }
 
     const updatedText = existing.join("\n");
@@ -97,11 +100,14 @@ export function HardwareDetailClient({
         .update({ serial_numbers: updatedText })
         .eq("id", entry.id);
 
-      if (error) throw new Error(error.message);
+      if (error) {
+        return { ok: false, error: error.message };
+      }
       onSerialsUpdated(updatedText);
       showToast(`Saved ${added} serial ${added === 1 ? "number" : "numbers"}.`);
+      return { ok: true };
     } catch (err) {
-      showToast(getReadableError(err), "error");
+      return { ok: false, error: getReadableError(err) };
     } finally {
       setSavingSerials(false);
     }
@@ -435,13 +441,10 @@ export function HardwareDetailClient({
 
       <SerialScannerModal
         open={scanOpen}
+        knownModel={entry.model}
+        existingSerials={[entry.serial_numbers]}
         onClose={() => setScanOpen(false)}
-        onSaveSerials={(serials) => {
-          setScanOpen(false);
-          if (serials.length > 0) {
-            void handleScannedSerials(serials);
-          }
-        }}
+        onSaveSerials={(serials) => handleScannedSerials(serials)}
       />
     </div>
   );

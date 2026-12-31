@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +20,17 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const timersRef = useRef<Set<number>>(new Set());
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const timerId of timers) {
+        window.clearTimeout(timerId);
+      }
+      timers.clear();
+    };
+  }, []);
 
   const dismiss = useCallback((id: number) => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
@@ -29,7 +40,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     (message: string, kind: ToastKind = "success") => {
       const id = Date.now() + Math.floor(Math.random() * 1000);
       setToasts((current) => [...current.slice(-2), { id, kind, message }]);
-      window.setTimeout(() => dismiss(id), kind === "error" ? 5000 : 3500);
+      const timerId = window.setTimeout(() => {
+        timersRef.current.delete(timerId);
+        dismiss(id);
+      }, kind === "error" ? 5000 : 3500);
+      timersRef.current.add(timerId);
     },
     [dismiss]
   );
@@ -40,7 +55,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="true"
-        className="pointer-events-none fixed inset-x-4 bottom-20 z-[60] flex flex-col items-end gap-2 md:inset-x-auto md:right-6 md:bottom-6"
+        className="pointer-events-none fixed inset-x-4 bottom-20 z-60 flex flex-col items-end gap-2 md:inset-x-auto md:right-6 md:bottom-6"
       >
         {toasts.map((toast) => (
           <div

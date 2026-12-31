@@ -13,6 +13,7 @@ export interface OcrResultOutput {
   text: string;
   confidence: number; // 0..100
   durationMs: number;
+  wordConfidences?: Record<string, number>;
 }
 
 type AppliedParamProfile = "live-block" | "live-line" | "serial-photo" | "document" | null;
@@ -313,9 +314,42 @@ async function applyParamProfile(worker: Worker, profile: Exclude<AppliedParamPr
   appliedParamProfile = profile;
 }
 
+function extractWordConfidences(
+  blocks: Array<{
+    paragraphs?: Array<{
+      lines?: Array<{
+        words?: Array<{ text?: string; confidence?: number }>;
+      }>;
+    }>;
+  }> | null
+): Record<string, number> {
+  const map: Record<string, number> = {};
+  if (!Array.isArray(blocks)) return map;
+
+  for (const block of blocks) {
+    for (const para of block.paragraphs ?? []) {
+      for (const line of para.lines ?? []) {
+        for (const word of line.words ?? []) {
+          const raw = (word.text ?? "")
+            .trim()
+            .replace(/^[:;,#.\-–—\s]+|[:;,#.\-–—\s]+$/g, "")
+            .toUpperCase();
+          if (!raw) continue;
+          const conf = Number(word.confidence ?? 0);
+          if (!(raw in map) || conf > map[raw]) {
+            map[raw] = conf;
+          }
+        }
+      }
+    }
+  }
+  return map;
+}
+
 /**
  * Fast single-pass scan directly on an in-memory cropped canvas for hands-free live scanning.
  * Skips JPEG encode/decode and skips redundant parameter updates so each frame finishes quickly.
+ * Returns per-word confidences so noisy bars around a serial don't mask a high-confidence read.
  */
 export function scanSerialFrame(
   sourceCanvas: HTMLCanvasElement,
@@ -335,14 +369,14 @@ export function scanSerialFrame(
         sourceCanvas.width,
         sourceCanvas.height,
         {
-          maxSide: 860,
+          maxSide: 1080,
           binarize: Boolean(options?.binarize),
-          padding: 14,
+          padding: 16,
         }
       );
 
       const result = await withTimeout(
-        worker.recognize(canvas),
+        worker.recognize(canvas, {}, { text: true, blocks: true }),
         LIVE_FRAME_TIMEOUT_MS,
         "Live scan frame timed out."
       );
@@ -351,6 +385,7 @@ export function scanSerialFrame(
         text: (result.data.text ?? "").trim(),
         confidence: Number(result.data.confidence ?? 0),
         durationMs: Math.round(performance.now() - started),
+        wordConfidences: extractWordConfidences(result.data.blocks),
       };
     } catch (err) {
       if (err instanceof Error && /too long|timed out/i.test(err.message)) {
