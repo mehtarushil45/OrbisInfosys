@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
     name: "Orbis Infosys — Hardware Tracker",
-    short_name: "Orbis Tracker",
+    short_name: "Orbis Infosys",
     description:
       "Internal client and hardware deployment tracker with barcode and OCR scanning for the Orbis Infosys team.",
     start_url: "/",

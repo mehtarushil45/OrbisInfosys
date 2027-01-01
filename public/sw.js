@@ -1,4 +1,4 @@
-const CACHE_NAME = "orbis-static-v1";
+const CACHE_NAME = "orbis-static-v2";
 const OFFLINE_URL = "/offline";
 
 const PRECACHE_URLS = [

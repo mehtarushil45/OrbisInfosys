@@ -10,11 +10,11 @@ export const metadata: Metadata = {
   },
   description:
     "Internal client and hardware deployment tracker for the Orbis Infosys team.",
-  applicationName: "Orbis Tracker",
+  applicationName: "Orbis Infosys",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Orbis Tracker",
+    title: "Orbis Infosys",
   },
   icons: {
     icon: [

@@ -88,7 +88,7 @@ export function InstallAppCard() {
       ) : deferredPrompt ? (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-neutral-600">
-            Add Orbis Tracker to your home screen for quick full-screen access.
+            Add Orbis Infosys to your home screen for quick full-screen access.
           </p>
           <button
             type="button"
