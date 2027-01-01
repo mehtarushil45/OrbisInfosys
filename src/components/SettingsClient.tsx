@@ -18,6 +18,7 @@ import {
   resolveDateFilter,
   type DateFilterValue,
 } from "./DateFilterPicker";
+import { InstallAppCard } from "./InstallAppCard";
 import { PageHeader } from "./PageHeader";
 import { useToast } from "./Toast";
 
@@ -485,6 +486,9 @@ export function SettingsClient({
           </button>
         </div>
       </section>
+
+      {/* Mobile App (PWA) */}
+      <InstallAppCard />
 
       {/* Account */}
       <section className="rounded-xl border border-neutral-200 bg-white p-5">

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { ToastProvider } from "@/components/Toast";
 import "./globals.css";
 
@@ -33,7 +34,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: "light",
-  themeColor: "#ffffff",
+  themeColor: "#F2F6F7",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -47,6 +48,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="light">
       <body className="min-h-dvh bg-[#F2F6F7] font-sans text-neutral-950 antialiased">
+        <ServiceWorkerRegister />
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

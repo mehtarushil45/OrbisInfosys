@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv } from "@/lib/env";
 
-const PUBLIC_PATHS = ["/login", "/setup", "/auth/callback"];
+const PUBLIC_PATHS = ["/login", "/setup", "/auth/callback", "/offline"];
 
 export async function updateSession(request: NextRequest) {
   const { url, anonKey, isConfigured } = getSupabaseEnv();
