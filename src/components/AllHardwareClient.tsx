@@ -4,35 +4,45 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { HardDrive, Paperclip, Plus, Search, X } from "lucide-react";
 import { formatDisplayDate, formatInr, getTodayIsoDate, getWarrantyState } from "@/lib/format";
-import type { Category, HardwareEntry, TeamMember } from "@/lib/types";
+import type { Category, Client, HardwareEntry, TeamMember } from "@/lib/types";
 import { EmptyState } from "./EmptyState";
+import { HardwareFormModal } from "./HardwareFormModal";
 import { PageHeader } from "./PageHeader";
 import { WarrantyBadge } from "./WarrantyBadge";
 
 interface AllHardwareClientProps {
   entries: HardwareEntry[];
+  clients: Pick<Client, "id" | "name" | "city">[];
   categories: Category[];
   teamMembers: TeamMember[];
+  userEmail: string | null;
   loading: boolean;
   initialWarrantyFilter?: string;
   initialDateFilter?: "all" | "today";
   errorMessage?: string | null;
+  onClientCreated: (client: Client) => void;
+  onHardwareSaved: () => void;
 }
 
 export function AllHardwareClient({
   entries,
+  clients,
   categories,
   teamMembers,
+  userEmail,
   loading,
   initialWarrantyFilter = "all",
   initialDateFilter = "all",
   errorMessage,
+  onClientCreated,
+  onHardwareSaved,
 }: AllHardwareClientProps) {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [warrantyFilter, setWarrantyFilter] = useState(initialWarrantyFilter);
   const [dateFilter, setDateFilter] = useState<"all" | "today">(initialDateFilter);
   const [techFilter, setTechFilter] = useState("all");
+  const [addOpen, setAddOpen] = useState(false);
 
   const techOptions = useMemo(() => {
     const names = new Set<string>();
@@ -116,14 +126,14 @@ export function AllHardwareClient({
       <PageHeader
         title="Hardware"
         actions={
-          <Link
-            href="/hardware/new"
-            prefetch
+          <button
+            type="button"
+            onClick={() => setAddOpen(true)}
             className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#06323B] to-[#0B5563] px-4 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(6,50,59,0.20)] transition hover:opacity-95 sm:h-10"
           >
             <Plus className="h-4 w-4" />
             Add Hardware
-          </Link>
+          </button>
         }
       />
 
@@ -249,13 +259,14 @@ export function AllHardwareClient({
           title="No hardware yet"
           description="Add your first hardware item."
           action={
-            <Link
-              href="/hardware/new"
+            <button
+              type="button"
+              onClick={() => setAddOpen(true)}
               className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-neutral-950 px-5 text-sm font-semibold text-white hover:bg-neutral-800"
             >
               <Plus className="h-4 w-4" />
               Add Hardware
-            </Link>
+            </button>
           }
         />
       ) : filtered.length === 0 ? (
@@ -402,6 +413,20 @@ export function AllHardwareClient({
           </div>
         </>
       )}
+
+      <HardwareFormModal
+        open={addOpen}
+        clients={clients}
+        categories={categories}
+        teamMembers={teamMembers}
+        userEmail={userEmail}
+        onClose={() => setAddOpen(false)}
+        onClientCreated={onClientCreated}
+        onSaved={() => {
+          setAddOpen(false);
+          onHardwareSaved();
+        }}
+      />
     </div>
   );
 }

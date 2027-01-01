@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Loader2, Plus, Tag, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Download, Loader2, LogOut, Plus, Tag, Trash2, UserCircle2 } from "lucide-react";
 import { COMPANY_PROFILE } from "@/lib/constants";
 import { buildCsv, getTodayIsoDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
@@ -14,15 +15,18 @@ import { useToast } from "./Toast";
 
 interface SettingsClientProps {
   categories: Category[];
+  userEmail: string | null;
   onCategoryAdded: (category: Category) => void;
   onCategoryRemoved: (categoryId: string) => void;
 }
 
 export function SettingsClient({
   categories,
+  userEmail,
   onCategoryAdded,
   onCategoryRemoved,
 }: SettingsClientProps) {
+  const router = useRouter();
   const { showToast } = useToast();
 
   const [newCategoryName, setNewCategoryName] = useState("");
@@ -32,6 +36,19 @@ export function SettingsClient({
   const [deleting, setDeleting] = useState(false);
 
   const [exporting, setExporting] = useState<"clients" | "hardware" | "json" | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+      router.replace("/login");
+    } catch {
+      showToast("Could not sign out. Try again.", "error");
+      setSigningOut(false);
+    }
+  }
 
   async function handleAddCategory(event: React.FormEvent) {
     event.preventDefault();
@@ -312,6 +329,36 @@ export function SettingsClient({
               <Download className="h-4 w-4" />
             )}
             Full Backup
+          </button>
+        </div>
+      </section>
+
+      {/* Account */}
+      <section className="rounded-xl border border-neutral-200 bg-white p-5">
+        <div className="mb-3.5 flex items-center gap-2.5">
+          <UserCircle2 className="h-4 w-4 shrink-0 text-neutral-700" />
+          <h2 className="text-base font-semibold text-neutral-950">Account</h2>
+        </div>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p
+            className={userEmail ? "truncate text-sm text-neutral-700" : "text-sm text-neutral-500"}
+            title={userEmail ?? undefined}
+          >
+            {userEmail || "Signed in"}
+          </p>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-900 transition hover:bg-neutral-50 disabled:opacity-60 sm:h-10"
+          >
+            {signingOut ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <LogOut className="h-4 w-4 shrink-0" />
+            )}
+            Sign Out
           </button>
         </div>
       </section>

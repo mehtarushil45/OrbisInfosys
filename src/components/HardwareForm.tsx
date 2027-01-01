@@ -42,6 +42,9 @@ interface HardwareFormProps {
   preselectedClientId?: string;
   onClientCreated?: (client: Client) => void;
   onSaved?: () => void;
+  onCancel?: () => void;
+  onSavingChange?: (saving: boolean) => void;
+  redirectOnSave?: boolean;
 }
 
 export function HardwareForm({
@@ -54,6 +57,9 @@ export function HardwareForm({
   preselectedClientId,
   onClientCreated,
   onSaved,
+  onCancel,
+  onSavingChange,
+  redirectOnSave = true,
 }: HardwareFormProps) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -238,7 +244,11 @@ export function HardwareForm({
       }
 
       onSaved?.();
-      router.replace(`/hardware/${savedId}`);
+      if (redirectOnSave) {
+        router.replace(`/hardware/${savedId}`);
+      } else {
+        setSavingLabel(null);
+      }
     } catch (err) {
       setFormError(getReadableError(err));
       setSavingLabel(null);
@@ -319,6 +329,10 @@ export function HardwareForm({
   }
 
   const isSaving = Boolean(savingLabel);
+
+  useEffect(() => {
+    onSavingChange?.(isSaving);
+  }, [isSaving, onSavingChange]);
 
   return (
     <>
@@ -675,7 +689,13 @@ export function HardwareForm({
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button
             type="button"
-            onClick={() => router.back()}
+            onClick={() => {
+              if (onCancel) {
+                onCancel();
+              } else {
+                router.back();
+              }
+            }}
             disabled={isSaving}
             className="inline-flex h-11 items-center justify-center rounded-lg border border-neutral-300 bg-white px-5 text-sm font-medium text-neutral-900 transition hover:bg-neutral-50 disabled:opacity-50"
           >

@@ -2,25 +2,19 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback } from "react";
 import {
   ArrowLeft,
   Building2,
   HardDrive,
   Home,
-  Loader2,
-  LogOut,
   Plus,
-  RefreshCw,
   Settings,
-  UserCircle2,
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
 import { PullToRefresh } from "./PullToRefresh";
 import { usePortal } from "@/lib/portal-store";
-import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { useToast } from "./Toast";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", shortLabel: "Home", icon: Home },
@@ -82,42 +76,14 @@ function getMobileHeaderMeta(pathname: string): {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { userEmail, refreshing, refresh } = usePortal();
-  const { showToast } = useToast();
-
-  const [signingOut, setSigningOut] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
-  const accountRef = useRef<HTMLDivElement>(null);
+  const { refreshing, refresh } = usePortal();
 
   const mobileMeta = getMobileHeaderMeta(pathname);
-
-  useEffect(() => {
-    if (!accountOpen) return;
-    const handleOutside = (event: MouseEvent) => {
-      if (accountRef.current && !accountRef.current.contains(event.target as Node)) {
-        setAccountOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, [accountOpen]);
 
   const handleRefresh = useCallback(async () => {
     if (mobileMeta.isFormRoute) return;
     await refresh({ force: true });
   }, [mobileMeta.isFormRoute, refresh]);
-
-  async function handleSignOut() {
-    setSigningOut(true);
-    try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-      router.replace("/login");
-    } catch {
-      showToast("Could not sign out. Try again.", "error");
-      setSigningOut(false);
-    }
-  }
 
   return (
     <div className="min-h-dvh bg-[#F2F6F7] text-neutral-950">
@@ -167,27 +133,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
-
-        <div className="border-t border-neutral-200 p-4">
-          {userEmail && (
-            <p className="mb-2.5 truncate px-1 text-xs text-neutral-600" title={userEmail}>
-              {userEmail}
-            </p>
-          )}
-          <button
-            type="button"
-            onClick={handleSignOut}
-            disabled={signingOut}
-            className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-900 transition hover:bg-neutral-50 disabled:opacity-60"
-          >
-            {signingOut ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <LogOut className="h-4 w-4 shrink-0" />
-            )}
-            Sign Out
-          </button>
-        </div>
       </aside>
 
       {/* Mobile Top Bar (64px height, 44px Apple HIG tap targets) */}
@@ -221,57 +166,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             )}
           </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            {!mobileMeta.isFormRoute && (
-              <button
-                type="button"
-                onClick={() => void handleRefresh()}
-                disabled={refreshing}
-                aria-label="Refresh"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/90 bg-white/80 text-[#06323B] shadow-[0_2px_10px_rgba(6,50,59,0.06)] backdrop-blur-md transition active:scale-95 active:bg-white disabled:opacity-60"
-              >
-                <RefreshCw
-                  className={cn("h-4.5 w-4.5", refreshing && "animate-spin")}
-                />
-              </button>
-            )}
-
-            <div ref={accountRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setAccountOpen((curr) => !curr)}
-                aria-label="Account"
-                aria-expanded={accountOpen}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/90 bg-white/80 text-[#06323B] shadow-[0_2px_10px_rgba(6,50,59,0.06)] backdrop-blur-md transition active:scale-95 active:bg-white"
-              >
-                <UserCircle2 className="h-5 w-5" />
-              </button>
-
-              {accountOpen && (
-                <div className="absolute right-0 top-[calc(100%+8px)] z-50 w-56 rounded-2xl border border-white/85 bg-white/92 p-3 shadow-[0_12px_36px_rgba(15,23,42,0.14)] ring-1 ring-neutral-900/5 backdrop-blur-xl">
-                  {userEmail && (
-                    <p className="mb-2.5 truncate text-xs font-medium text-neutral-800">
-                      {userEmail}
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleSignOut}
-                    disabled={signingOut}
-                    className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-950 active:bg-neutral-100 disabled:opacity-60"
-                  >
-                    {signingOut ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <LogOut className="h-4 w-4" />
-                    )}
-                    Sign Out
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
         </div>
       </header>
 
@@ -288,10 +182,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </PullToRefresh>
       </div>
 
-      {/* Floating Frosted 5-Tab Bottom Dock */}
+      {/* Floating Frosted 4-Tab Bottom Dock */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-5 items-center rounded-3xl border border-white/90 bg-white/85 px-2 py-1.5 shadow-[0_14px_38px_rgba(6,50,59,0.16)] backdrop-blur-2xl md:hidden print:hidden"
+        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-4 items-center gap-1 rounded-3xl border border-white/90 bg-white/85 px-2 py-1.5 shadow-[0_14px_38px_rgba(6,50,59,0.16)] backdrop-blur-2xl md:hidden print:hidden"
       >
         <MobileTabLink
           href="/"
@@ -305,25 +199,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           icon={Building2}
           active={isActivePath(pathname, "/clients")}
         />
-        <Link
-          href="/hardware/new"
-          prefetch
-          aria-label="Add hardware"
-          className="-mt-4 flex min-h-12 flex-col items-center justify-center gap-0.5 text-xs font-semibold leading-4 text-[#06323B] transition active:scale-95"
-        >
-          <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-linear-to-br from-[#06323B] to-[#0B5563] text-white shadow-[0_8px_20px_rgba(6,50,59,0.28)] ring-4 ring-white/85">
-            <Plus className="h-6 w-6" />
-          </span>
-          <span className="leading-4">Add</span>
-        </Link>
         <MobileTabLink
           href="/hardware"
           label="Hardware"
           icon={HardDrive}
-          active={
-            pathname === "/hardware" ||
-            (pathname.startsWith("/hardware/") && pathname !== "/hardware/new")
-          }
+          active={isActivePath(pathname, "/hardware")}
         />
         <MobileTabLink
           href="/settings"

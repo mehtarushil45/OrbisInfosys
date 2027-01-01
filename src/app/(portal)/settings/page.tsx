@@ -7,6 +7,7 @@ import { usePortal } from "@/lib/portal-store";
 export default function SettingsPage() {
   const {
     categories,
+    userEmail,
     loading,
     refresh,
     upsertCategory,
@@ -23,6 +24,7 @@ export default function SettingsPage() {
         <div className="h-8 w-36 rounded bg-neutral-200" />
         <div className="h-44 rounded-xl border border-neutral-200 bg-white" />
         <div className="h-36 rounded-xl border border-neutral-200 bg-white" />
+        <div className="h-28 rounded-xl border border-neutral-200 bg-white" />
       </div>
     );
   }
@@ -30,6 +32,7 @@ export default function SettingsPage() {
   return (
     <SettingsClient
       categories={categories}
+      userEmail={userEmail || null}
       onCategoryAdded={upsertCategory}
       onCategoryRemoved={removeCategory}
     />
