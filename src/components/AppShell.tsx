@@ -6,6 +6,7 @@ import { useCallback } from "react";
 import {
   ArrowLeft,
   Building2,
+  CalendarDays,
   HardDrive,
   Home,
   Plus,
@@ -20,6 +21,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Dashboard", shortLabel: "Home", icon: Home },
   { href: "/clients", label: "Clients", shortLabel: "Clients", icon: Building2 },
   { href: "/hardware", label: "Hardware", shortLabel: "Hardware", icon: HardDrive },
+  { href: "/calendar", label: "Calendar", shortLabel: "Calendar", icon: CalendarDays },
   { href: "/settings", label: "Settings", shortLabel: "Settings", icon: Settings },
 ] as const;
 
@@ -66,6 +68,9 @@ function getMobileHeaderMeta(pathname: string): {
   }
   if (pathname.startsWith("/hardware/")) {
     return { title: "Details", backHref: "/hardware", isFormRoute: false };
+  }
+  if (pathname === "/calendar") {
+    return { title: "Calendar", backHref: null, isFormRoute: false };
   }
   if (pathname === "/settings") {
     return { title: "Settings", backHref: null, isFormRoute: false };
@@ -182,10 +187,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </PullToRefresh>
       </div>
 
-      {/* Floating Frosted 4-Tab Bottom Dock */}
+      {/* Floating Frosted 5-Tab Bottom Dock */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-4 items-center gap-1 rounded-3xl border border-white/90 bg-white/85 px-2 py-1.5 shadow-[0_14px_38px_rgba(6,50,59,0.16)] backdrop-blur-2xl md:hidden print:hidden"
+        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-5 items-center gap-0.5 rounded-3xl border border-white/90 bg-white/85 px-1.5 py-1.5 shadow-[0_14px_38px_rgba(6,50,59,0.16)] backdrop-blur-2xl md:hidden print:hidden"
       >
         <MobileTabLink
           href="/"
@@ -204,6 +209,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           label="Hardware"
           icon={HardDrive}
           active={isActivePath(pathname, "/hardware")}
+        />
+        <MobileTabLink
+          href="/calendar"
+          label="Calendar"
+          icon={CalendarDays}
+          active={isActivePath(pathname, "/calendar")}
         />
         <MobileTabLink
           href="/settings"
@@ -233,7 +244,7 @@ function MobileTabLink({
       prefetch
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl py-1.5 text-xs leading-4 transition active:scale-95",
+        "flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl px-0.5 py-1.5 text-[11px] leading-4 transition active:scale-95 sm:text-xs",
         active
           ? "bg-[#0B5563]/10 font-semibold text-[#06323B]"
           : "font-medium text-[#526368] hover:text-[#0A1417]"

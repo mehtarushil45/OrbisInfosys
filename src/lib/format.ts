@@ -49,6 +49,42 @@ export function getTodayIsoDate(referenceDate = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+/**
+ * Convert a pure YYYY-MM-DD string, ISO timestamp, or Date into a local YYYY-MM-DD string.
+ * Full timestamps (containing "T" or space+time) are converted to the user's local timezone.
+ */
+export function toLocalIsoDate(
+  value: string | Date | null | undefined
+): string | null {
+  if (!value) return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : getTodayIsoDate(value);
+  }
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const parsed = parseLocalDate(trimmed);
+    return parsed ? getTodayIsoDate(parsed) : null;
+  }
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return getTodayIsoDate(parsed);
+}
+
+/**
+ * Shift a YYYY-MM-DD date string by deltaDays using local calendar arithmetic.
+ */
+export function shiftIsoDate(isoDate: string, deltaDays: number): string {
+  const parsed = parseLocalDate(isoDate);
+  if (!parsed) return isoDate;
+  const shifted = new Date(
+    parsed.getFullYear(),
+    parsed.getMonth(),
+    parsed.getDate() + deltaDays
+  );
+  return getTodayIsoDate(shifted);
+}
+
 export function formatDisplayDate(dateString: string | null | undefined): string {
   if (!dateString) return "—";
   const local = parseLocalDate(dateString);

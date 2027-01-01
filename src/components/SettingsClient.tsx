@@ -1,20 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Download, Loader2, LogOut, Plus, Tag, Trash2, UserCircle2 } from "lucide-react";
 import { COMPANY_PROFILE } from "@/lib/constants";
-import { buildCsv, getTodayIsoDate } from "@/lib/format";
+import { buildCsv, toLocalIsoDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
-import type { Category, Client, HardwareEntry } from "@/lib/types";
+import type { Category, Client, ClientWithSummary, HardwareEntry } from "@/lib/types";
 import { downloadTextFile, getReadableError } from "@/lib/utils";
 import { categorySchema, getFirstZodError } from "@/lib/validators";
 import { ConfirmDialog } from "./ConfirmDialog";
+import {
+  buildActivityDates,
+  createInitialDateFilter,
+  DateFilterPicker,
+  isIsoInRange,
+  resolveDateFilter,
+  type DateFilterValue,
+} from "./DateFilterPicker";
 import { PageHeader } from "./PageHeader";
 import { useToast } from "./Toast";
 
 interface SettingsClientProps {
   categories: Category[];
+  clients: ClientWithSummary[];
+  hardware: HardwareEntry[];
   userEmail: string | null;
   onCategoryAdded: (category: Category) => void;
   onCategoryRemoved: (categoryId: string) => void;
@@ -22,6 +32,8 @@ interface SettingsClientProps {
 
 export function SettingsClient({
   categories,
+  clients,
+  hardware,
   userEmail,
   onCategoryAdded,
   onCategoryRemoved,
@@ -35,8 +47,51 @@ export function SettingsClient({
   const [pendingDeleteCategory, setPendingDeleteCategory] = useState<Category | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const [backupDateFilter, setBackupDateFilter] = useState<DateFilterValue>(() =>
+    createInitialDateFilter("all")
+  );
   const [exporting, setExporting] = useState<"clients" | "hardware" | "json" | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+
+  const activityDates = useMemo(
+    () => buildActivityDates(clients, hardware),
+    [clients, hardware]
+  );
+
+  const resolvedBackupFilter = useMemo(
+    () => resolveDateFilter(backupDateFilter),
+    [backupDateFilter]
+  );
+
+  const isDateFiltered =
+    resolvedBackupFilter.startIso !== null || resolvedBackupFilter.endIso !== null;
+
+  const backupCounts = useMemo(() => {
+    const filteredHw = isDateFiltered
+      ? hardware.filter((h) =>
+          isIsoInRange(
+            toLocalIsoDate(h.installed_date),
+            resolvedBackupFilter.startIso,
+            resolvedBackupFilter.endIso
+          )
+        )
+      : hardware;
+    const hwClientIds = new Set(filteredHw.map((h) => h.client_id));
+    const filteredClients = isDateFiltered
+      ? clients.filter(
+          (c) =>
+            isIsoInRange(
+              toLocalIsoDate(c.created_at),
+              resolvedBackupFilter.startIso,
+              resolvedBackupFilter.endIso
+            ) || hwClientIds.has(c.id)
+        )
+      : clients;
+    return {
+      clients: filteredClients.length,
+      hardware: filteredHw.length,
+    };
+  }, [clients, hardware, isDateFiltered, resolvedBackupFilter.startIso, resolvedBackupFilter.endIso]);
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -103,14 +158,42 @@ export function SettingsClient({
     setExporting(kind);
     try {
       const supabase = createClient();
-      const dateStamp = getTodayIsoDate();
+      const { startIso, endIso, fileSuffix, label } = resolvedBackupFilter;
+      const filtering = startIso !== null || endIso !== null;
 
       if (kind === "clients") {
-        const { data, error } = await supabase
-          .from("clients")
-          .select("*")
-          .order("name", { ascending: true });
-        if (error) throw new Error(error.message);
+        const [clientsRes, hwIdsRes] = await Promise.all([
+          supabase.from("clients").select("*").order("name", { ascending: true }),
+          filtering
+            ? supabase.from("hardware_entries").select("client_id, installed_date")
+            : Promise.resolve({ data: null, error: null }),
+        ]);
+        if (clientsRes.error) throw new Error(clientsRes.error.message);
+        if (hwIdsRes.error) throw new Error(hwIdsRes.error.message);
+
+        const hwClientIds = new Set<string>();
+        if (filtering && hwIdsRes.data) {
+          for (const row of hwIdsRes.data as Array<{
+            client_id: string;
+            installed_date: string;
+          }>) {
+            if (isIsoInRange(toLocalIsoDate(row.installed_date), startIso, endIso)) {
+              hwClientIds.add(row.client_id);
+            }
+          }
+        }
+
+        const rows = ((clientsRes.data ?? []) as Client[]).filter((row) =>
+          filtering
+            ? isIsoInRange(toLocalIsoDate(row.created_at), startIso, endIso) ||
+              hwClientIds.has(row.id)
+            : true
+        );
+
+        if (filtering && rows.length === 0) {
+          showToast("No clients found for this date.", "error");
+          return;
+        }
 
         const csv = buildCsv(
           [
@@ -123,7 +206,7 @@ export function SettingsClient({
             "GSTIN",
             "Notes",
           ],
-          ((data ?? []) as Client[]).map((row) => [
+          rows.map((row) => [
             row.name,
             row.contact_person,
             row.phone,
@@ -134,14 +217,34 @@ export function SettingsClient({
             row.notes,
           ])
         );
-        downloadTextFile(csv, `orbis-clients-${dateStamp}.csv`, "text/csv;charset=utf-8");
-        showToast("Downloaded clients CSV.");
+        downloadTextFile(csv, `orbis-clients-${fileSuffix}.csv`, "text/csv;charset=utf-8");
+        showToast(
+          filtering
+            ? `Downloaded ${rows.length} client(s) for ${label}.`
+            : "Downloaded clients CSV."
+        );
       } else if (kind === "hardware") {
         const { data, error } = await supabase
           .from("hardware_entries")
           .select("*, client:clients(name), category:categories(name)")
           .order("installed_date", { ascending: false });
         if (error) throw new Error(error.message);
+
+        const rows = ((data ?? []) as Array<
+          Omit<HardwareEntry, "client" | "category"> & {
+            client: { name: string } | { name: string }[] | null;
+            category: { name: string } | { name: string }[] | null;
+          }
+        >).filter((raw) =>
+          filtering
+            ? isIsoInRange(toLocalIsoDate(raw.installed_date), startIso, endIso)
+            : true
+        );
+
+        if (filtering && rows.length === 0) {
+          showToast("No hardware found for this date.", "error");
+          return;
+        }
 
         const csv = buildCsv(
           [
@@ -159,12 +262,7 @@ export function SettingsClient({
             "Amount (INR)",
             "Notes",
           ],
-          ((data ?? []) as Array<
-            Omit<HardwareEntry, "client" | "category"> & {
-              client: { name: string } | { name: string }[] | null;
-              category: { name: string } | { name: string }[] | null;
-            }
-          >).map((raw) => {
+          rows.map((raw) => {
             const clientObj = Array.isArray(raw.client) ? raw.client[0] : raw.client;
             const catObj = Array.isArray(raw.category) ? raw.category[0] : raw.category;
             return [
@@ -184,8 +282,12 @@ export function SettingsClient({
             ];
           })
         );
-        downloadTextFile(csv, `orbis-hardware-${dateStamp}.csv`, "text/csv;charset=utf-8");
-        showToast("Downloaded hardware CSV.");
+        downloadTextFile(csv, `orbis-hardware-${fileSuffix}.csv`, "text/csv;charset=utf-8");
+        showToast(
+          filtering
+            ? `Downloaded ${rows.length} hardware item(s) for ${label}.`
+            : "Downloaded hardware CSV."
+        );
       } else {
         const [clientsRes, hardwareRes, attachmentsRes, categoriesRes, teamRes] =
           await Promise.all([
@@ -203,21 +305,59 @@ export function SettingsClient({
           teamRes.error;
         if (firstErr) throw new Error(firstErr.message);
 
+        const allHardware = (hardwareRes.data ?? []) as HardwareEntry[];
+        const filteredHardware = filtering
+          ? allHardware.filter((row) =>
+              isIsoInRange(toLocalIsoDate(row.installed_date), startIso, endIso)
+            )
+          : allHardware;
+        const hwIds = new Set(filteredHardware.map((row) => row.id));
+        const hwClientIds = new Set(filteredHardware.map((row) => row.client_id));
+
+        const allClients = (clientsRes.data ?? []) as Client[];
+        const filteredClients = filtering
+          ? allClients.filter(
+              (row) =>
+                isIsoInRange(toLocalIsoDate(row.created_at), startIso, endIso) ||
+                hwClientIds.has(row.id)
+            )
+          : allClients;
+
+        const filteredAttachments = filtering
+          ? ((attachmentsRes.data ?? []) as Array<{ hardware_id: string }>).filter((row) =>
+              hwIds.has(row.hardware_id)
+            )
+          : attachmentsRes.data ?? [];
+
+        if (
+          filtering &&
+          filteredClients.length === 0 &&
+          filteredHardware.length === 0
+        ) {
+          showToast("No records found for this date.", "error");
+          return;
+        }
+
         const payload = {
           exported_at: new Date().toISOString(),
           company: COMPANY_PROFILE.name,
-          clients: clientsRes.data ?? [],
-          hardware_entries: hardwareRes.data ?? [],
-          hardware_attachments_metadata: attachmentsRes.data ?? [],
+          date_filter: filtering ? { start: startIso, end: endIso, label } : null,
+          clients: filteredClients,
+          hardware_entries: filteredHardware,
+          hardware_attachments_metadata: filteredAttachments,
           categories: categoriesRes.data ?? [],
           team_members: teamRes.data ?? [],
         };
         downloadTextFile(
           JSON.stringify(payload, null, 2),
-          `orbis-backup-${dateStamp}.json`,
+          `orbis-backup-${fileSuffix}.json`,
           "application/json;charset=utf-8"
         );
-        showToast("Downloaded backup JSON.");
+        showToast(
+          filtering
+            ? `Downloaded backup for ${label}.`
+            : "Downloaded backup JSON."
+        );
       }
     } catch (err) {
       showToast(getReadableError(err), "error");
@@ -284,11 +424,24 @@ export function SettingsClient({
       </section>
 
       {/* Export */}
-      <section className="rounded-xl border border-neutral-200 bg-white p-5">
-        <div className="mb-3.5 flex items-center gap-2.5">
+      <section className="space-y-4 rounded-xl border border-neutral-200 bg-white p-5">
+        <div className="flex items-center gap-2.5">
           <Download className="h-4 w-4 shrink-0 text-neutral-700" />
           <h2 className="text-base font-semibold text-neutral-950">Backup</h2>
         </div>
+
+        <DateFilterPicker
+          value={backupDateFilter}
+          onChange={setBackupDateFilter}
+          activityDates={activityDates}
+          idPrefix="backup"
+        />
+
+        <p className="text-xs font-medium text-neutral-600">
+          {isDateFiltered
+            ? `Selected: ${backupCounts.clients} ${backupCounts.clients === 1 ? "client" : "clients"} · ${backupCounts.hardware} hardware ${backupCounts.hardware === 1 ? "item" : "items"}`
+            : `All records: ${backupCounts.clients} ${backupCounts.clients === 1 ? "client" : "clients"} · ${backupCounts.hardware} hardware ${backupCounts.hardware === 1 ? "item" : "items"}`}
+        </p>
 
         <div className="flex flex-wrap gap-2.5">
           <button
@@ -328,7 +481,7 @@ export function SettingsClient({
             ) : (
               <Download className="h-4 w-4" />
             )}
-            Full Backup
+            {isDateFiltered ? "Filtered Backup" : "Full Backup"}
           </button>
         </div>
       </section>

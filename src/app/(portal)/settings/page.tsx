@@ -7,6 +7,8 @@ import { usePortal } from "@/lib/portal-store";
 export default function SettingsPage() {
   const {
     categories,
+    clients,
+    hardware,
     userEmail,
     loading,
     refresh,
@@ -32,6 +34,8 @@ export default function SettingsPage() {
   return (
     <SettingsClient
       categories={categories}
+      clients={clients}
+      hardware={hardware}
       userEmail={userEmail || null}
       onCategoryAdded={upsertCategory}
       onCategoryRemoved={removeCategory}

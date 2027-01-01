@@ -9,6 +9,8 @@ import {
   getWarrantyState,
   parseLocalDate,
   sanitizeStorageFileName,
+  shiftIsoDate,
+  toLocalIsoDate,
   toTelHref,
 } from "./format";
 
@@ -32,6 +34,22 @@ describe("parseLocalDate & formatDisplayDate", () => {
 
   it("formats today as ISO date", () => {
     expect(getTodayIsoDate(new Date(2026, 0, 5))).toBe("2026-01-05");
+  });
+
+  it("converts pure dates, Date objects, and timestamps to local YYYY-MM-DD", () => {
+    expect(toLocalIsoDate("2027-01-01")).toBe("2027-01-01");
+    expect(toLocalIsoDate("2027-02-30")).toBeNull();
+    expect(toLocalIsoDate(new Date(2027, 0, 1, 23, 55))).toBe("2027-01-01");
+    const ts = new Date(2026, 11, 31, 0, 30);
+    expect(toLocalIsoDate(ts.toISOString())).toBe("2026-12-31");
+    expect(toLocalIsoDate(null)).toBeNull();
+    expect(toLocalIsoDate("not-a-date")).toBeNull();
+  });
+
+  it("shifts ISO dates safely across month and year boundaries", () => {
+    expect(shiftIsoDate("2027-01-01", -1)).toBe("2026-12-31");
+    expect(shiftIsoDate("2026-12-31", 1)).toBe("2027-01-01");
+    expect(shiftIsoDate("2026-03-01", -1)).toBe("2026-02-28");
   });
 });
 
