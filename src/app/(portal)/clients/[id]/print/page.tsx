@@ -75,7 +75,6 @@ export default function PrintClientSummaryPage({
             {client.contact_person && <p>{client.contact_person}</p>}
             {client.phone && <p>{client.phone}</p>}
             {client.email && <p>{client.email}</p>}
-            {client.gstin && <p className="font-mono">GSTIN: {client.gstin}</p>}
             <p className="pt-1 font-semibold text-neutral-950">
               {entries.length} items · {totalUnits} units
             </p>

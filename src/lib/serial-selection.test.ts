@@ -3,6 +3,7 @@ import {
   buildSavedSerialSet,
   extractGs1Serial,
   extractOcrLabeledSerials,
+  filterOcrSerialCandidates,
   isDuplicateSerial,
   isValidSerialValue,
   selectSerialFromScan,
@@ -209,5 +210,31 @@ describe("serial length/charset validation and duplicate checks", () => {
     expect(isDuplicateSerial("g12345670", saved)).toBe(true);
     expect(isDuplicateSerial(" cp-8899/01 ", saved)).toBe(true);
     expect(isDuplicateSerial("NEW-99999", saved)).toBe(false);
+  });
+});
+
+describe("filterOcrSerialCandidates", () => {
+  it("excludes MAC, IMEI, GTIN, P/N, Model, and knownModel lines from OCR fallback", () => {
+    const ocr = `
+      HIKVISION
+      Model: DS-2CE56D0T-IRPF
+      CUSTOM-M1
+      P/N: 311302221
+      MAC: A8:5E:45:12:34:56
+      IMEI: 490154203237518
+      8901234567890
+      S/N: G01509988
+      4006381333931
+      AB12CD34
+    `;
+    const result = filterOcrSerialCandidates(ocr, { knownModel: "CUSTOM-M1" });
+    expect(result.labeled).toEqual(["G01509988"]);
+    expect(result.unlabeled).toEqual(["AB12CD34"]);
+  });
+
+  it("keeps unlabeled tokens separate from labeled serials so the UI never guesses", () => {
+    const result = filterOcrSerialCandidates("LOT 998877\nCODE X7Y8Z9");
+    expect(result.labeled).toEqual([]);
+    expect(result.unlabeled).toContain("X7Y8Z9");
   });
 });

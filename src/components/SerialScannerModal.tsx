@@ -24,10 +24,10 @@ import {
   type DecodedBarcodeItem,
 } from "@/lib/barcode-reader";
 import { runBrowserOcr, scanSerialFrame, type OcrProgress } from "@/lib/ocr-client";
-import { extractSerialCandidatesFromOcr } from "@/lib/ocr-parser";
 import {
   buildSavedSerialSet,
   cleanSerialValue,
+  filterOcrSerialCandidates,
   isDuplicateSerial,
   selectSerialFromScan,
   validateSerialLengthError,
@@ -276,7 +276,7 @@ function SerialScannerModalInner({
   const [liveStatus, setLiveStatus] = useState<{
     kind: "scanning" | "checking" | "locked" | "warn";
     text: string;
-  }>({ kind: "scanning", text: "Point at barcode label" });
+  }>({ kind: "scanning", text: "Point at serial number label" });
 
   const [progress, setProgress] = useState<OcrProgress>({
     label: "Reading label...",
@@ -643,14 +643,14 @@ function SerialScannerModalInner({
         if (isActive()) {
           setLiveStatus({
             kind: "warn",
-            text: "Barcode scanner unavailable. Use Take Photo or Type.",
+            text: "Live scanner unavailable. Use Take Photo or Type.",
           });
         }
         return;
       }
 
       if (!isActive()) return;
-      setLiveStatus({ kind: "scanning", text: "Point at barcode label" });
+      setLiveStatus({ kind: "scanning", text: "Point at serial number label" });
 
       let seenUnlabeledFrames = 0;
       let accumulatedCodes = new Map<string, DecodedBarcodeItem>();
@@ -683,7 +683,7 @@ function SerialScannerModalInner({
             seenUnlabeledFrames = 0;
             accumulatedCodes = new Map();
           }
-          setLiveStatus({ kind: "scanning", text: "Point at barcode label" });
+          setLiveStatus({ kind: "scanning", text: "Point at serial number label" });
           await sleep(160);
           continue;
         }
@@ -720,7 +720,7 @@ function SerialScannerModalInner({
           seenUnlabeledFrames = 0;
           setLiveStatus({
             kind: "warn",
-            text: "Product/non-serial code skipped — aim at S/N barcode",
+            text: "Skipped non-serial code — point at S/N label",
           });
           await sleep(220);
           continue;
@@ -846,7 +846,7 @@ function SerialScannerModalInner({
     stopCamera();
     setHasHardwareZoom(false);
     setPreviewFromBlob(file);
-    setProgress({ label: "Checking barcodes...", percent: 15 });
+    setProgress({ label: "Reading serial number...", percent: 15 });
     setStep("processing");
 
     try {
@@ -867,7 +867,7 @@ function SerialScannerModalInner({
       setProgress({ label: "Reading printed text...", percent: 35 });
       const ocrOutput = await runBrowserOcr(file, {
         mode: "serial",
-        highAccuracy: false,
+        highAccuracy: true,
         onProgress: (info) => setProgress(info),
       });
 
@@ -901,24 +901,44 @@ function SerialScannerModalInner({
         return;
       }
 
-      const ocrCandidates = extractSerialCandidatesFromOcr(ocrOutput.text);
-      const firstValid =
-        ocrCandidates.find((c) => !validateSerialLengthError(c.value))?.value ?? "";
+      const filteredOcr = filterOcrSerialCandidates(ocrOutput.text, {
+        knownModel: knownModelRef.current,
+      });
+      const ocrCandidates: SerialCandidateItem[] = [
+        ...filteredOcr.labeled.map((value) => ({
+          value,
+          format: "OCR",
+          source: "barcode_unlabeled" as const,
+          detail: "S/N label",
+        })),
+        ...filteredOcr.unlabeled.map((value) => ({
+          value,
+          format: "OCR",
+          source: "barcode_unlabeled" as const,
+          detail: "Unlabeled text",
+        })),
+      ].slice(0, 6);
+
+      // Only pre-fill automatically when exactly one explicitly labeled S/N is found.
+      // Never silently pre-fill unlabeled text or multiple candidates.
+      const prefilled =
+        filteredOcr.labeled.length === 1 ? filteredOcr.labeled[0] : "";
+      const reviewNote =
+        filteredOcr.labeled.length === 1
+          ? "Check the serial number against the photo before confirming."
+          : filteredOcr.labeled.length > 1
+          ? "Multiple S/N labels found. Tap the right one."
+          : ocrCandidates.length > 0
+          ? "No labeled S/N found. Tap a value or type it carefully."
+          : "Could not read a serial number. Type it manually or retake a closer photo.";
+
       playFeedbackTone("warn");
       openReviewWithCandidates({
         source: "ocr",
-        candidates: ocrCandidates
-          .filter((c) => !validateSerialLengthError(c.value))
-          .slice(0, 6)
-          .map((c) => ({
-            value: cleanSerialValue(c.value),
-            format: "OCR",
-            source: "barcode_unlabeled",
-            detail: c.labeled ? "Label found" : "Text",
-          })),
+        candidates: ocrCandidates,
         excluded: selection.excluded,
-        serial: firstValid ? cleanSerialValue(firstValid) : "",
-        message: "No barcode serial found. Check and edit the text carefully.",
+        serial: prefilled,
+        message: reviewNote,
       });
     } catch (err) {
       openReviewWithCandidates({
@@ -978,7 +998,7 @@ function SerialScannerModalInner({
     setReviewMessage(null);
     setReviewError(null);
     setIsDuplicateError(false);
-    setLiveStatus({ kind: "scanning", text: "Point at barcode label" });
+    setLiveStatus({ kind: "scanning", text: "Point at serial number label" });
     setStep("capture");
   }
 
@@ -1176,7 +1196,7 @@ function SerialScannerModalInner({
               Pick Photo
             </button>
             <p className="text-center text-[11px] text-neutral-500">
-              Scans barcodes automatically. Images are never saved.
+              Point at the S/N label or use Take Photo. Images are never saved.
             </p>
           </div>
         </>

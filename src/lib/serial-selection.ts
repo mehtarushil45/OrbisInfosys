@@ -676,3 +676,96 @@ export function isDuplicateSerial(
   const key = normalizeSerialKey(candidate);
   return key.length > 0 && savedSet.has(key);
 }
+
+export interface FilteredOcrCandidates {
+  labeled: string[];
+  unlabeled: string[];
+}
+
+/**
+ * Extracts and strictly filters OCR text candidates when no barcode matched.
+ * Excludes MAC addresses, IMEIs, GTIN/EAN/UPC digits, part/model numbers,
+ * knownModel, P/N or Model lines, and invalid lengths/characters.
+ */
+export function filterOcrSerialCandidates(
+  ocrText: string,
+  options?: { knownModel?: string | null }
+): FilteredOcrCandidates {
+  const normalizedKnownModel = options?.knownModel
+    ? normalizeModelToken(options.knownModel)
+    : "";
+
+  const isExcludedToken = (token: string): boolean => {
+    const cleaned = cleanSerialValue(token);
+    if (!isValidSerialValue(cleaned)) return true;
+    if (isMacAddress(cleaned)) return true;
+    if (isImeiValue(cleaned)) return true;
+    if (/^\d{8}$|^\d{12,14}$/.test(cleaned) && isValidGtinCheckDigit(cleaned)) {
+      return true;
+    }
+    if (
+      normalizedKnownModel &&
+      normalizedKnownModel.length >= 3 &&
+      normalizeModelToken(cleaned) === normalizedKnownModel
+    ) {
+      return true;
+    }
+    if (OEM_MODEL_PATTERN.test(cleaned)) return true;
+    return false;
+  };
+
+  const labeled: string[] = [];
+  const seen = new Set<string>();
+
+  for (const raw of extractOcrLabeledSerials(ocrText)) {
+    const cleaned = cleanSerialValue(raw);
+    if (isExcludedToken(cleaned)) continue;
+    const key = normalizeSerialKey(cleaned);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    labeled.push(cleaned);
+  }
+
+  const unlabeledRaw: string[] = [];
+  const lines = ocrText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  for (const line of lines) {
+    // Skip lines clearly describing non-serial fields
+    if (
+      MAC_LABEL_REGEX.test(line) ||
+      IMEI_LABEL_REGEX.test(line) ||
+      PART_LABEL_REGEX.test(line) ||
+      MODEL_LABEL_REGEX.test(line) ||
+      /(?:phone|tel|mob|email|www\.|https?:|gstin|date|total|amount|rs\.?|inr|₹|made\s+in)/i.test(
+        line
+      )
+    ) {
+      continue;
+    }
+
+    for (const token of line.split(/[\s,;()]+/)) {
+      const cleaned = cleanSerialValue(token);
+      if (isExcludedToken(cleaned)) continue;
+      const key = normalizeSerialKey(cleaned);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      unlabeledRaw.push(cleaned);
+    }
+  }
+
+  // Prefer mixed alphanumeric codes over pure numbers, then longer serials
+  unlabeledRaw.sort((a, b) => {
+    const aMixed = /[A-Za-z]/.test(a) && /\d/.test(a) ? 1 : 0;
+    const bMixed = /[A-Za-z]/.test(b) && /\d/.test(b) ? 1 : 0;
+    if (aMixed !== bMixed) return bMixed - aMixed;
+    return b.length - a.length;
+  });
+
+  return {
+    labeled: labeled.slice(0, 6),
+    unlabeled: unlabeledRaw.slice(0, 6),
+  };
+}

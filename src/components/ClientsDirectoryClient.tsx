@@ -32,7 +32,7 @@ export function ClientsDirectoryClient({
     const query = search.trim().toLowerCase();
     const list = query
       ? clients.filter((c) =>
-          [c.name, c.contact_person, c.phone, c.city, c.address, c.gstin]
+          [c.name, c.contact_person, c.phone, c.city, c.address]
             .filter(Boolean)
             .some((field) => String(field).toLowerCase().includes(query))
         )

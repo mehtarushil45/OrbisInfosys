@@ -1,6 +1,7 @@
 "use client";
 
 import type { LoggerMessage, Worker } from "tesseract.js";
+import { extractOcrLabeledSerials } from "./serial-selection";
 
 export type OcrScanMode = "serial" | "document";
 
@@ -16,7 +17,13 @@ export interface OcrResultOutput {
   wordConfidences?: Record<string, number>;
 }
 
-type AppliedParamProfile = "live-block" | "live-line" | "serial-photo" | "document" | null;
+type AppliedParamProfile =
+  | "live-block"
+  | "live-line"
+  | "serial-auto"
+  | "serial-sparse"
+  | "document"
+  | null;
 
 const SCAN_TIMEOUT_MS = 35_000;
 const LIVE_FRAME_TIMEOUT_MS = 10_000;
@@ -289,9 +296,23 @@ async function applyParamProfile(worker: Worker, profile: Exclude<AppliedParamPr
   if (appliedParamProfile === profile) return;
   const { PSM } = await import("tesseract.js");
 
-  if (profile === "live-block" || profile === "serial-photo") {
+  if (profile === "live-block") {
     await worker.setParameters({
       tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
+      tessedit_char_whitelist: SERIAL_WHITELIST,
+      preserve_interword_spaces: "1",
+      user_defined_dpi: "300",
+    });
+  } else if (profile === "serial-auto") {
+    await worker.setParameters({
+      tessedit_pageseg_mode: PSM.AUTO,
+      tessedit_char_whitelist: SERIAL_WHITELIST,
+      preserve_interword_spaces: "1",
+      user_defined_dpi: "300",
+    });
+  } else if (profile === "serial-sparse") {
+    await worker.setParameters({
+      tessedit_pageseg_mode: PSM.SPARSE_TEXT,
       tessedit_char_whitelist: SERIAL_WHITELIST,
       preserve_interword_spaces: "1",
       user_defined_dpi: "300",
@@ -412,18 +433,20 @@ async function executeOcr(
     const worker = await getSharedWorker();
 
     if (mode === "serial") {
+      // Pass 1: contrast-stretched grayscale + PSM.AUTO handles uneven lighting,
+      // shadows, logos, and multi-column stickers far better than Otsu + SINGLE_BLOCK.
       const { canvas: primaryCanvas, wasDark } = preprocessToGrayscaleCanvas(
         bitmap,
         bitmap.width,
         bitmap.height,
         {
-          maxSide: highAccuracy ? 1600 : 1200,
-          binarize: highAccuracy,
-          padding: 22,
+          maxSide: highAccuracy ? 1800 : 1400,
+          binarize: false,
+          padding: 24,
         }
       );
 
-      await applyParamProfile(worker, "serial-photo");
+      await applyParamProfile(worker, "serial-auto");
 
       const first = await withTimeout(
         worker.recognize(primaryCanvas),
@@ -433,20 +456,22 @@ async function executeOcr(
 
       let bestText = (first.data.text ?? "").trim();
       let bestConfidence = Number(first.data.confidence ?? 0);
+      const firstLabeled = extractOcrLabeledSerials(bestText);
 
-      // Retry with single-line mode and inverted contrast if first pass struggled
-      if (!hasAlnumToken(bestText) || bestConfidence < 62) {
-        onProgress?.({ label: "Retrying scan...", percent: 82 });
+      // Pass 2: if no labeled serial found (or low confidence), retry with SPARSE_TEXT
+      // and Otsu binarization so faded labels and text next to barcodes stand out.
+      if (firstLabeled.length === 0 || bestConfidence < 72 || !hasAlnumToken(bestText)) {
+        onProgress?.({ label: "Sharpening text...", percent: 82 });
 
-        await applyParamProfile(worker, "live-line");
+        await applyParamProfile(worker, "serial-sparse");
 
         const { canvas: altCanvas } = preprocessToGrayscaleCanvas(
           bitmap,
           bitmap.width,
           bitmap.height,
           {
-            maxSide: 1400,
-            forceInvert: !wasDark,
+            maxSide: highAccuracy ? 1600 : 1400,
+            forceInvert: wasDark,
             binarize: true,
             padding: 24,
           }
@@ -460,10 +485,27 @@ async function executeOcr(
 
         const secondText = (second.data.text ?? "").trim();
         const secondConfidence = Number(second.data.confidence ?? 0);
+        const secondLabeled = extractOcrLabeledSerials(secondText);
 
-        if (
+        if (secondLabeled.length > 0 && firstLabeled.length === 0) {
+          bestText = secondText;
+          bestConfidence = secondConfidence;
+        } else if (secondLabeled.length > 0 && firstLabeled.length > 0) {
+          const uniqueLines = Array.from(
+            new Set(
+              `${bestText}\n${secondText}`
+                .split(/\r?\n/)
+                .map((line) => line.trim())
+                .filter(Boolean)
+            )
+          );
+          bestText = uniqueLines.join("\n");
+          bestConfidence = Math.max(bestConfidence, secondConfidence);
+        } else if (
           (hasAlnumToken(secondText) && !hasAlnumToken(bestText)) ||
-          (hasAlnumToken(secondText) && secondConfidence > bestConfidence)
+          (firstLabeled.length === 0 &&
+            hasAlnumToken(secondText) &&
+            secondConfidence > bestConfidence)
         ) {
           bestText = secondText;
           bestConfidence = secondConfidence;
