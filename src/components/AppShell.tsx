@@ -9,7 +9,6 @@ import {
   CalendarDays,
   HardDrive,
   Home,
-  Plus,
   Settings,
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
@@ -100,18 +99,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
 
-        <div className="px-4 pt-5 pb-3">
-          <Link
-            href="/hardware/new"
-            prefetch
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#06323B] to-[#0B5563] px-4 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(6,50,59,0.22)] transition hover:opacity-95"
-          >
-            <Plus className="h-4 w-4 shrink-0" />
-            Add Hardware
-          </Link>
-        </div>
-
-        <nav aria-label="Main navigation" className="flex-1 space-y-1 px-3 py-2">
+        <nav aria-label="Main navigation" className="flex-1 space-y-1 px-3 py-4">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isActivePath(pathname, item.href);
