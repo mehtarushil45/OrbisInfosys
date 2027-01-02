@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  Camera,
   Check,
   ChevronDown,
   ChevronUp,
@@ -234,6 +235,7 @@ function SerialScannerModalInner({
   const streamRef = useRef<MediaStream | null>(null);
   const trackRef = useRef<MediaStreamTrack | null>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const onCloseRef = useRef(onClose);
   const onSaveRef = useRef(onSaveSerials);
   const existingRef = useRef(existingSerials);
@@ -526,7 +528,7 @@ function SerialScannerModalInner({
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setCameraState("error");
-        setCameraError("Use Pick Photo or Type Manually below.");
+        setCameraError("Use Take Photo, Pick Photo, or Type Manually below.");
         return;
       }
 
@@ -606,8 +608,8 @@ function SerialScannerModalInner({
         setCameraState("error");
         setCameraError(
           /Permission|NotAllowed|denied/i.test(msg)
-            ? "Camera permission blocked. Use Pick Photo or Type Manually."
-            : "Camera unavailable. Use Pick Photo or Type Manually."
+            ? "Camera permission blocked. Use Take Photo, Pick Photo, or Type Manually."
+            : "Camera unavailable. Use Take Photo, Pick Photo, or Type Manually."
         );
       }
     }
@@ -641,7 +643,7 @@ function SerialScannerModalInner({
         if (isActive()) {
           setLiveStatus({
             kind: "warn",
-            text: "Barcode scanner unavailable. Use Read Text or Type.",
+            text: "Barcode scanner unavailable. Use Take Photo or Type.",
           });
         }
         return;
@@ -928,25 +930,6 @@ function SerialScannerModalInner({
     }
   }
 
-  async function handleOcrFromCamera() {
-    const video = videoRef.current;
-    if (!video) return;
-
-    loopRunIdRef.current += 1;
-    const cropCanvas = cropGuideBoxCanvas(video, guideBoxRef.current, 1280);
-    if (!cropCanvas) return;
-
-    const blob = await new Promise<Blob | null>((resolve) =>
-      cropCanvas.toBlob(resolve, "image/jpeg", 0.92)
-    );
-    if (!blob) return;
-
-    const file = new File([blob], `serial-ocr-${Date.now()}.jpg`, {
-      type: "image/jpeg",
-    });
-    await processFileScan(file);
-  }
-
   function handleOpenManual() {
     clearPreview();
     openReviewWithCandidates({
@@ -1009,6 +992,18 @@ function SerialScannerModalInner({
       aria-modal="true"
       aria-label="Scan serial number"
     >
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void processFileScan(file);
+          e.target.value = "";
+        }}
+        className="hidden"
+      />
       <input
         ref={galleryInputRef}
         type="file"
@@ -1156,12 +1151,11 @@ function SerialScannerModalInner({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                disabled={cameraState !== "ready"}
-                onClick={() => void handleOcrFromCamera()}
-                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-neutral-950 px-3 text-sm font-semibold text-white active:bg-neutral-800 disabled:opacity-50"
+                onClick={() => cameraInputRef.current?.click()}
+                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-neutral-950 px-3 text-sm font-semibold text-white active:bg-neutral-800"
               >
-                <ScanText className="h-4 w-4" />
-                Read Text (OCR)
+                <Camera className="h-4 w-4" />
+                Take Photo
               </button>
               <button
                 type="button"
